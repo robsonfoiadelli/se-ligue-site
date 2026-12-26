@@ -1,0 +1,8 @@
+import ts from 'typescript';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'));
+const base='frontend/src';const files=[];function walk(d){for(const n of fs.readdirSync(d)){const p=path.join(d,n);if(fs.statSync(p).isDirectory())walk(p);else if(p.endsWith('.tsx'))files.push(p)}}walk(base);
+const summary={files:files.length,cards:0,cardBodies:0,nativeSelects:0,iconOnlyWithoutLabel:[],largeIcons:[],overrides:[]};
+for(const file of files){const text=fs.readFileSync(file,'utf8'),sf=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);function visit(n){if(ts.isJsxOpeningElement(n)||ts.isJsxSelfClosingElement(n)){const tag=n.tagName.getText(sf),line=sf.getLineAndCharacterOfPosition(n.getStart(sf)).line+1,attrs=n.attributes.properties;const str=a=>a?.initializer&&ts.isStringLiteral(a.initializer)?a.initializer.text:'';const cl=str(attrs.find(x=>x.name?.getText(sf)==='className'));if(tag==='Card')summary.cards++;if(tag==='CardContent'){summary.cardBodies++;if(/\bp[trblxy]?-[0-9]/.test(cl))summary.overrides.push({file,line,cl});}if(tag==='select')summary.nativeSelects++;if(tag==='Button'&&str(attrs.find(x=>x.name?.getText(sf)==='size'))==='icon'&&!attrs.some(x=>['aria-label','aria-labelledby'].includes(x.name?.getText(sf))))summary.iconOnlyWithoutLabel.push({file,line});if(/^(?:[A-Z]\w*\.)?[A-Z]/.test(tag)&&/\bh-[678] w-[678]\b/.test(cl))summary.largeIcons.push({file,line,tag,cl});}ts.forEachChild(n,visit)}visit(sf)}console.log(JSON.stringify(summary,null,2));
