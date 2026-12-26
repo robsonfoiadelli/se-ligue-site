@@ -1,0 +1,326 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 213 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 204 94% 94%;
+    --accent-foreground: 201 96% 32%;
+    --destructive: 346 77% 50%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 199 89% 48%;
+    --radius: 0.75rem;
+  }
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    margin: 0;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  button {
+    touch-action: manipulation;
+  }
+  input::placeholder {
+    color: #94a3b8;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.025em;
+  }
+  select {
+    @apply min-h-11 w-full rounded-md border border-input bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring;
+  }
+  textarea {
+    resize: vertical;
+  }
+}
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+.native-school-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 56px) / 3);
+  gap: 16px;
+  overflow-x: auto;
+  padding: 0 24px 12px 0;
+  scroll-snap-type: x proximity;
+}
+.native-school-strip > div {
+  scroll-snap-align: start;
+}
+.native-school-strip:empty {
+  display: none;
+}
+@media (max-width: 900px) {
+  .native-school-strip {
+    grid-auto-columns: calc((100% - 36px) / 2);
+  }
+}
+@media (max-width: 600px) {
+  .native-school-strip {
+    grid-auto-columns: 85%;
+  }
+}
+
+.native-moment-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+}
+.native-moment-gallery figure {
+  margin: 0;
+}
+.native-moment-gallery img {
+  object-fit: contain;
+}
+@media (max-width: 519px) {
+  .native-moment-gallery {
+    display: block;
+  }
+  .native-moment-gallery figure {
+    height: auto !important;
+    margin-bottom: 10px;
+  }
+  .native-moment-gallery img {
+    height: auto;
+  }
+}
+.native-reveal {
+  animation: native-arrival 0.55s ease both;
+}
+@keyframes native-arrival {
+  from {
+    opacity: 0.2;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .admission-print-area,
+  .admission-print-area * {
+    visibility: visible;
+  }
+  .admission-print-area {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .admission-ticket {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin: 0 0 12mm;
+  }
+  .no-print,
+  .no-print * {
+    display: none !important;
+  }
+  body [role='dialog'] {
+    max-height: none;
+    overflow: visible;
+    position: static;
+    transform: none;
+    box-shadow: none;
+  }
+  body {
+    background: white;
+  }
+}
+
+progress {
+  appearance: none;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #0284c7;
+}
+progress::-webkit-progress-bar {
+  background: #e2e8f0;
+}
+progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: #0284c7;
+  transition: width 0.2s;
+}
+progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: #0284c7;
+}
+
+.study-dark {
+  --background: 222 35% 9%;
+  --foreground: 210 30% 95%;
+  --card: 222 30% 13%;
+  --card-foreground: 210 30% 95%;
+  --muted: 222 25% 19%;
+  --muted-foreground: 215 20% 70%;
+  --primary: 199 95% 60%;
+  --primary-foreground: 222 40% 9%;
+  --accent: 222 30% 22%;
+  --accent-foreground: 210 30% 95%;
+  --border: 222 20% 26%;
+  --input: 222 20% 26%;
+  --ring: 199 95% 60%;
+}
+.study-dark select,
+.study-dark input,
+.study-dark textarea {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+/* Shared Se Ligue popup surface. Portals do not inherit public-page wrapper styles. */
+[data-se-ligue-overlay] {
+  background: #102b4366;
+  backdrop-filter: blur(5px);
+}
+[data-se-ligue-dialog] {
+  --primary: var(--se-ligue-blue-hsl, 213 100% 50%);
+  --ring: var(--se-ligue-blue-hsl, 213 100% 50%);
+  --primary-foreground: 0 0% 100%;
+  background: #fffefb;
+  color: #183851;
+  border: 1px solid #18385120;
+  border-top: 5px solid var(--brand-accent, #9bd622);
+  border-radius: 28px;
+  padding: 32px;
+  box-shadow: 0 28px 100px #18385129;
+  width: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  line-height: 1.7;
+}
+[data-se-ligue-dialog] [data-se-ligue-dialog-title] {
+  font-size: clamp(23px, 2.4vw, 30px);
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  padding-right: 28px;
+  color: var(--brand-blue, #0073ff);
+  text-wrap: balance;
+}
+[data-se-ligue-dialog] [data-se-ligue-dialog-description] {
+  font-size: 14px;
+  line-height: 1.85;
+  color: #536b7d;
+  margin-top: 12px;
+}
+[data-se-ligue-dialog] [data-se-ligue-close] {
+  display: grid;
+  place-items: center;
+  top: 16px;
+  right: 16px;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  background: #edf3f6;
+  color: #183851;
+  opacity: 1;
+}
+[data-se-ligue-dialog] [data-variant] {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.5;
+  border-radius: 100px;
+  padding: 11px 20px;
+  box-shadow: none;
+}
+[data-se-ligue-dialog] [data-variant='default'] {
+  background: var(--brand-blue, #0073ff);
+  color: white;
+}
+[data-se-ligue-dialog] [data-variant='default']:hover {
+  background: color-mix(in srgb, var(--brand-blue, #0073ff), #102536 15%);
+}
+[data-se-ligue-dialog] [data-variant='outline'] {
+  background: white;
+  color: var(--brand-blue, #0073ff);
+  border-color: #18385126;
+}
+[data-se-ligue-dialog] :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  border-radius: 12px;
+  min-height: 44px;
+  background: white;
+  color: #183851;
+}
+[data-se-ligue-dialog] :focus-visible {
+  outline: 3px solid var(--brand-blue, #0073ff);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  [data-se-ligue-dialog] {
+    padding: 28px 20px 24px;
+    border-radius: 22px;
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  [data-se-ligue-dialog] [data-variant] {
+    padding-inline: 16px;
+  }
+  [data-se-ligue-dialog] [data-se-ligue-dialog-title] {
+    font-size: 24px;
+  }
+}
+
+/* Rodada 1: alvos de toque e leitura em celular. */
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+input[type='checkbox'], input[type='radio'] { width: 22px; height: 22px; flex: none; }
+.site-button, .site-text-link { min-height: 44px; }

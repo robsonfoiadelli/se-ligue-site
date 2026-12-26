@@ -1,0 +1,863 @@
+import { DraftValues, DraftNotice, useFormDraft } from './components/form-draft';
+import { StudentPhoneField } from './components/student-phone';
+import React, { useRef, useState } from 'react';
+import { Button } from './components/ui/button';
+import { Input } from './components/ui/input';
+import { Textarea } from './components/ui/textarea';
+import {
+  Field,
+  PhoneField,
+  SelectField,
+  ErrorBox,
+  Busy,
+  Modal,
+  useQuery,
+  useDebounce,
+} from './components/shared';
+import { Address, checkAddress } from './components/address';
+import { request, boot, money, season } from './lib/api';
+export function PublicWizard({
+  steps,
+  onSubmit,
+  submit = 'Concluir',
+  busy = false,
+  error,
+  draftKey,
+  onRestore,
+}: any) {
+  const [draftValues, setDraftValues] = useState<any>({}),
+    [generation, setGeneration] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  const draft = useFormDraft(draftKey, form, generation);
+  const [index, setIndex] = useState(0),
+    panels = useRef<(HTMLElement | null)[]>([]);
+  const valid = (i: number) => {
+    for (const el of Array.from(
+      panels.current[i]?.querySelectorAll<HTMLInputElement>('input,select,textarea') || [],
+    )) {
+      if (el.type === 'hidden') continue;
+      if (el.required && el.disabled) {
+        setIndex(i);
+        return false;
+      }
+      if (!el.checkValidity()) {
+        setIndex(i);
+        requestAnimationFrame(() => {
+          el.focus();
+          el.reportValidity();
+        });
+        return false;
+      }
+    }
+    return true;
+  };
+  const show = (i: number) => {
+    setIndex(i);
+    requestAnimationFrame(() => panels.current[i]?.focus());
+  };
+  return (
+    <DraftValues value={draftValues}>
+      <form
+        ref={form}
+        key={generation}
+        className="public-wizard space-y-6"
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          if (index < steps.length - 1) {
+            if (valid(index)) show(index + 1);
+            return;
+          }
+          for (let i = 0; i < steps.length; i++) if (!valid(i)) return;
+          const saved = await onSubmit(new FormData(e.currentTarget));
+          if (saved === true) draft.clear();
+        }}
+      >
+        {draftKey && (
+          <DraftNotice
+            draft={draft}
+            onRestore={(v: any) => {
+              setDraftValues(v);
+              onRestore?.(v);
+              setGeneration((n) => n + 1);
+              setIndex(0);
+            }}
+          />
+        )}
+        <div className="public-wizard-progress space-y-3 rounded-xl border bg-sky-50 p-4">
+          <p className="text-sm font-semibold" role="status">
+            Etapa {index + 1} de {steps.length} · {steps[index].title}
+          </p>
+          <progress className="h-2 w-full" max={steps.length} value={index + 1} />
+          <ol className="flex flex-wrap gap-2">
+            {steps.map((s, i) => (
+              <li key={i}>
+                <button
+                  aria-label={`${i + 1}. ${s.title}`}
+                  data-step={i + 1}
+                  className="rounded-full border bg-white px-3 py-1.5 text-xs"
+                  type="button"
+                  aria-current={i === index ? 'step' : undefined}
+                  disabled={busy || i > index}
+                  onClick={() => show(i)}
+                >
+                  {i + 1}. {s.title}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+        {steps.map((s, i) => (
+          <section
+            tabIndex={-1}
+            ref={(n) => {
+              panels.current[i] = n;
+            }}
+            key={i}
+            hidden={i !== index}
+            inert={i !== index}
+            className="space-y-4"
+          >
+            {s.body}
+          </section>
+        ))}
+        {error && <ErrorBox message={error} />}
+        <div className="flex flex-wrap justify-between gap-3 border-t pt-4">
+          <Button asChild variant="ghost">
+            <a href={boot.page?.startsWith('fejef') ? 'fejef' : 'formatura'}>
+              Voltar às opções
+            </a>
+          </Button>
+          <div className="flex gap-2">
+            {index > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => show(index - 1)}
+              >
+                Etapa anterior
+              </Button>
+            )}
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Enviando…' : index === steps.length - 1 ? submit : 'Continuar →'}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </DraftValues>
+  );
+}
+export function LegalConsent({ action, image = false }: any) {
+  const l = boot.legal,
+    kind =
+      { authorize: 'participation', contract: 'photos', ticket_reserve: 'tickets' }[action] ||
+      'use';
+  return (
+    <aside className="space-y-3 rounded-xl border bg-slate-50 p-4 text-xs leading-relaxed">
+      <p>
+        Os dados serão utilizados para organizar a formatura e atender o serviço solicitado.
+        Consulte a{' '}
+        <a
+          href={'privacidade?season=' + season}
+          target="_blank"
+          rel="noopener"
+          className="underline"
+        >
+          Política de Privacidade
+        </a>{' '}
+        e a{' '}
+        <a href={'lgpd?season=' + season} target="_blank" rel="noopener" className="underline">
+          Central LGPD
+        </a>
+        .
+      </p>
+      {l ? (
+        <>
+          <input type="hidden" name="legal_version" value={l.version} />
+          {['authorize', 'contract'].includes(action) && (
+            <input type="hidden" name="conditions_hash" value={l.hashes[kind]} />
+          )}
+          <label className="flex gap-3">
+            <input type="checkbox" name="site_terms" value="1" required />
+            Li e aceito os{' '}
+            <a
+              href={'termos-de-uso?season=' + season + '&v=' + l.version}
+              target="_blank"
+              rel="noopener"
+              className="underline"
+            >
+              Termos de Uso
+            </a>
+            .
+          </label>
+          {kind !== 'use' && (
+            <a
+              className="underline"
+              target="_blank"
+              rel="noopener"
+              href={
+                {
+                  photos: 'termos-fotos',
+                  participation: 'termos-participacao',
+                  tickets: 'termos-convites',
+                }[kind] +
+                '?season=' +
+                season +
+                '&v=' +
+                l.version
+              }
+            >
+              Conferir condições específicas
+            </a>
+          )}
+          <p>
+            Versão: {l.version.slice(0, 12)} · {l.published_at}
+          </p>
+          {image && (
+            <>
+              <input type="hidden" name="image_version" value={l.version} />
+              <label className="flex gap-3">
+                <input type="checkbox" name="image_consent" value="1" />
+                Autorizo, de forma opcional, a divulgação de imagem conforme a{' '}
+                <a
+                  href={'autorizacao-imagem?season=' + season + '&v=' + l.version}
+                  target="_blank"
+                  rel="noopener"
+                  className="underline"
+                >
+                  autorização específica
+                </a>
+                .
+              </label>
+            </>
+          )}
+        </>
+      ) : (
+        <p>
+          Os documentos desta área estão sendo preparados. Este envio não autoriza divulgação
+          promocional de imagem.
+        </p>
+      )}
+    </aside>
+  );
+}
+export function StudentPicker({
+  catalog,
+  event,
+  school,
+  setSchool,
+  cls,
+  setCls,
+  student,
+  setStudent,
+}: any) {
+  const [q, setQ] = useState(''),
+    query = useDebounce(q),
+    result = useQuery(
+      event ? 'ticket_search' : 'search',
+      { school_id: school, class_id: cls, q: query, event_id: event || '' },
+      false,
+      0,
+      query.trim().length >= 2 && !!cls && !student,
+    );
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label="Escola"
+          name="school_id"
+          required
+          value={school}
+          onChange={(e: any) => {
+            setSchool(e.target.value);
+            setCls('');
+            setStudent(null);
+            setQ('');
+          }}
+        >
+          <option value="">Selecione a escola</option>
+          {catalog.schools.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Turma"
+          name="class_id"
+          required
+          value={cls}
+          disabled={!school}
+          onChange={(e: any) => {
+            setCls(e.target.value);
+            setStudent(null);
+            setQ('');
+          }}
+        >
+          <option value="">Selecione a turma</option>
+          {catalog.classes
+            .filter((c) => String(c.school_id) === school)
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+        </SelectField>
+      </div>
+      <Field
+        label="Buscar aluno"
+        name="student_search"
+        type="search"
+        minLength={2}
+        pattern={student ? undefined : '(?!)'}
+        title="Pesquise e selecione o aluno nos resultados."
+        value={student?.name || q}
+        disabled={!cls}
+        onChange={(e: any) => {
+          setStudent(null);
+          setQ(e.target.value);
+        }}
+      />
+      <input name="student_id" type="hidden" value={student?.id || ''} />
+      {student ? (
+        <p className="rounded-lg bg-emerald-50 p-3 text-sm">Aluno selecionado: {student.name}</p>
+      ) : query === q && q.length >= 2 && cls ? (
+        <div className="max-h-52 overflow-auto rounded-lg border">
+          {result.loading ? (
+            <p className="p-3">Buscando…</p>
+          ) : result.error ? (
+            <ErrorBox message={result.error} />
+          ) : result.data?.length ? (
+            result.data.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                className="block w-full px-3 py-3 text-left text-sm hover:bg-sky-50"
+                onClick={() => {
+                  setStudent(s);
+                  setQ('');
+                }}
+              >
+                {s.name}
+              </button>
+            ))
+          ) : (
+            <p className="p-3 text-sm">Nenhum aluno nesta turma.</p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+export function TextLinks({ text }: any) {
+  return (
+    <span className="whitespace-pre-wrap">
+      {String(text || '')
+        .split(/(https?:\/\/[^\s<>]+)/g)
+        .map((part, i) =>
+          /^https?:\/\//.test(part) ? (
+            <a className="underline" key={i} href={part} target="_blank" rel="noopener noreferrer">
+              {part}
+            </a>
+          ) : (
+            part
+          ),
+        )}
+    </span>
+  );
+}
+export const formatPublicDate = (value: string) =>
+  value ? new Date(value).toLocaleString('pt-BR') : '';
+export function PublicNotice({ catalog, page }: any) {
+  const cfg = catalog?.public_config || {},
+    deadline =
+      cfg[
+        {
+          inscricao: 'registration_deadline',
+          autorizacao: 'authorization_deadline',
+          contratacao: 'contracts_deadline',
+          'convidados-publico': 'guests_deadline',
+        }[page]
+      ],
+    help = cfg.help_whatsapp || boot.content?.whatsapp || '';
+  return (
+    <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+      <p>
+        <strong>A formatura é gratuita.</strong> Fotos e convites extras são opcionais.
+      </p>
+      {(deadline || help) && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1">
+          {deadline && <span>Prazo: {formatPublicDate(deadline)}</span>}
+          {help && (
+            <a
+              className="font-medium underline"
+              target="_blank"
+              rel="noopener"
+              href={'https://wa.me/' + (help.length <= 11 ? '55' : '') + help}
+            >
+              Ajuda pelo WhatsApp
+            </a>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+export function PublicConfirmation({
+  result,
+  onClose,
+  config = boot.confirmation,
+  context = boot.content,
+  preview = false,
+  nextActions = [],
+  shareText = '',
+}: any) {
+  return (
+    <Modal
+      title={config?.title || 'Pronto, recebemos seus dados!'}
+      description={<TextLinks text={config?.message || result.message} />}
+      open
+      onClose={onClose}
+    >
+      <div className="space-y-4 text-sm">
+        <h3 className="font-semibold">{config?.next_title || context?.next_title}</h3>
+        <p>
+          <TextLinks text={config?.next_body || context?.next_body} />
+        </p>
+        {result.next_body && <p>{result.next_body}</p>}
+        <div className="flex flex-wrap gap-3">
+          {nextActions.map((action: any) => (
+            <Button asChild key={action.href + action.label}>
+              <a href={action.href}>{action.label}</a>
+            </Button>
+          ))}
+          {shareText && (
+            <Button
+              variant="outline"
+              onClick={async () => {
+                if (navigator.share) await navigator.share({ text: shareText });
+                else await navigator.clipboard.writeText(shareText);
+              }}
+            >
+              Compartilhar com o responsável
+            </Button>
+          )}
+          {config?.show_group !== false && result.group?.url && (
+            <Button asChild>
+              <a
+                className={preview ? 'opacity-60' : undefined}
+                href={preview ? undefined : result.group.url}
+                onClick={preview ? (e) => e.preventDefault() : undefined}
+                aria-disabled={preview || undefined}
+                target="_blank"
+                rel="noopener"
+              >
+                {config?.group_button || result.group.label}
+              </a>
+            </Button>
+          )}
+          <Button variant="outline" onClick={onClose}>
+            {config?.button || 'Concluir'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+export function PublicForms() {
+  const [generation, setGeneration] = useState(0),
+    [result, setResult] = useState<any>(null);
+  return (
+    <>
+      <PublicSubmission
+        key={generation}
+        onDone={(r) => {
+          setResult(r);
+          setGeneration((v) => v + 1);
+        }}
+      />
+      {result && (
+        <PublicConfirmation
+          result={result}
+          onClose={() => setResult(null)}
+          nextActions={
+            boot.page === 'inscricao'
+              ? [{ href: 'autorizacao?season=' + season, label: 'Autorizar participação agora' }]
+              : boot.page === 'autorizacao'
+                ? [
+                    { href: 'contratacao?season=' + season, label: 'Ver pacotes de fotos (opcional)' },
+                    { href: 'formatura?season=' + season, label: 'Voltar às opções' },
+                  ]
+                : [{ href: 'formatura?season=' + season, label: 'Voltar às opções' }]
+          }
+          shareText={
+            boot.page === 'inscricao'
+              ? 'Fiz a inscrição para a formatura. Para confirmar, o responsável precisa autorizar aqui: ' +
+                new URL('autorizacao?season=' + season, location.href).href
+              : ''
+          }
+        />
+      )}
+    </>
+  );
+}
+function PublicSubmission({ onDone }: any) {
+  const page = boot.page,
+    register = page === 'inscricao',
+    guest = page === 'convidados-publico',
+    contract = page === 'contratacao',
+    action = register ? 'register' : guest ? 'guest_public' : contract ? 'contract' : 'authorize';
+  const state = useQuery('catalog'),
+    [school, setSchool] = useState(''),
+    [cls, setCls] = useState(''),
+    [student, setStudent] = useState<any>(null),
+    [guests, setGuests] = useState([1]),
+    [next, setNext] = useState(2),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [reuseGuardian, setReuseGuardian] = useState(true),
+    [reuseAddress, setReuseAddress] = useState(true);
+  if (state.loading) return <Busy />;
+  if (state.error) return <ErrorBox message={state.error} />;
+  const cat = state.data,
+    open = register
+      ? cat.registration_open
+      : guest
+        ? cat.guests_open
+        : contract
+          ? cat.contracts_open
+          : cat.authorization_open;
+  if (!open || (contract && !cat.packages.length)) {
+    const cfg = cat.public_config || {},
+      opens =
+        cfg[
+          {
+            inscricao: 'registration_opens_at',
+            autorizacao: 'authorization_opens_at',
+            contratacao: 'contracts_opens_at',
+            'convidados-publico': 'guests_opens_at',
+          }[page]
+        ],
+      deadline =
+        cfg[
+          {
+            inscricao: 'registration_deadline',
+            autorizacao: 'authorization_deadline',
+            contratacao: 'contracts_deadline',
+            'convidados-publico': 'guests_deadline',
+          }[page]
+        ],
+      help = cfg.help_whatsapp || boot.content?.whatsapp || '';
+    return (
+      <div className="space-y-3 rounded-xl border bg-slate-50 p-5">
+        <p><strong>A formatura é gratuita.</strong> Fotos e convites extras são opcionais.</p>
+        <p>O envio deste formulário está fechado no momento.</p>
+        {opens && <p>Abertura prevista: {formatPublicDate(opens)}.</p>}
+        {deadline && <p>Prazo informado: {formatPublicDate(deadline)}.</p>}
+        {help && (
+          <a className="font-medium underline" target="_blank" rel="noopener" href={'https://wa.me/' + (help.length <= 11 ? '55' : '') + help}>
+            Pedir ajuda pelo WhatsApp
+          </a>
+        )}
+      </div>
+    );
+  }
+  const scope = register ? (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <SelectField
+        label="Escola"
+        name="school_id"
+        required
+        value={school}
+        onChange={(e: any) => {
+          setSchool(e.target.value);
+          setCls('');
+        }}
+      >
+        <option value="">Selecione</option>
+        {cat.schools.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </SelectField>
+      <SelectField
+        label="Turma"
+        name="class_id"
+        required
+        value={cls}
+        disabled={!school}
+        onChange={(e: any) => setCls(e.target.value)}
+      >
+        <option value="">Selecione</option>
+        {cat.classes
+          .filter((c) => String(c.school_id) === school)
+          .map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+      </SelectField>
+    </div>
+  ) : (
+    <StudentPicker
+      catalog={cat}
+      school={school}
+      setSchool={setSchool}
+      cls={cls}
+      setCls={setCls}
+      student={student}
+      setStudent={setStudent}
+    />
+  );
+  const steps = [
+    { title: register ? 'Escola e turma' : 'Escola e aluno', body: scope },
+    ...(register
+      ? [
+          {
+            title: 'Aluno',
+            body: (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nome completo do aluno" name="name" />
+                <StudentPhoneField />
+                <Field label="E-mail de contato" name="email" type="email" required={false} />
+              </div>
+            ),
+          },
+          {
+            title: 'Responsável',
+            body: (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nome completo do responsável" name="guardian_name" />
+                <PhoneField label="WhatsApp do responsável" name="guardian_whatsapp" />
+              </div>
+            ),
+          },
+        ]
+      : guest
+        ? [
+            {
+              title: 'Convidados',
+              body: (
+                <div className="space-y-4">
+                  {guests.map((n, i) => (
+                    <fieldset key={n} className="space-y-4 rounded-xl border p-4">
+                      <legend className="px-2">Convidado {i + 1}</legend>
+                      <Field label="Nome completo" name={'name-' + n} />
+                      <PhoneField label="WhatsApp" name={'whatsapp-' + n} />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={guests.length === 1}
+                        onClick={() => setGuests(guests.filter((v) => v !== n))}
+                      >
+                        Remover
+                      </Button>
+                    </fieldset>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={guests.length >= 30}
+                    onClick={() => {
+                      setGuests([...guests, next]);
+                      setNext(next + 1);
+                    }}
+                  >
+                    Adicionar outro convidado
+                  </Button>
+                </div>
+              ),
+            },
+          ]
+        : [
+            {
+              title: 'Responsável',
+              body: (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="flex gap-3 text-sm sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      name="use_registered_guardian"
+                      value="1"
+                      checked={reuseGuardian}
+                      onChange={(e) => setReuseGuardian(e.target.checked)}
+                    />
+                    Sou o mesmo responsável informado na inscrição. Usar nome e WhatsApp já cadastrados.
+                  </label>
+                  {!reuseGuardian && (
+                    <>
+                      <Field label="Nome completo do responsável" name="guardian" />
+                  <Field
+                    label="CPF"
+                    name="cpf"
+                    inputMode="numeric"
+                    maxLength={14}
+                    placeholder="000.000.000-00"
+                    onInput={(e: any) => {
+                      e.target.value = e.target.value
+                        .replace(/\D/g, '')
+                        .slice(0, 11)
+                        .replace(/(\d{3})(\d)/, '$1.$2')
+                        .replace(/(\d{3})(\d)/, '$1.$2')
+                        .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+                    }}
+                  />
+                      <PhoneField label="WhatsApp" name="whatsapp" />
+                      <Field label="E-mail" name="email" type="email" required={false} />
+                    </>
+                  )}
+                  <SelectField label="Parentesco" name="relationship">
+                    <option value="">Opcional</option>
+                    {['Mãe', 'Pai', 'Responsável legal', 'Outro'].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </SelectField>
+                </div>
+              ),
+            },
+          ]),
+    ...(guest
+      ? []
+      : [
+          {
+            title: register ? 'Endereço' : 'Endereço cadastrado',
+            body: register ? (
+              <Address />
+            ) : (
+              <div className="space-y-4">
+                <label className="flex gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    name="use_registered_address"
+                    value="1"
+                    checked={reuseAddress}
+                    onChange={(e) => setReuseAddress(e.target.checked)}
+                  />
+                  Usar o endereço informado na inscrição do aluno.
+                </label>
+                {reuseAddress ? (
+                  <p className="rounded-lg bg-slate-50 p-3 text-sm">
+                    Não precisa digitar de novo. Desmarque só se o endereço mudou.
+                  </p>
+                ) : (
+                  <Address />
+                )}
+              </div>
+            ),
+          },
+        ]),
+    ...(contract
+      ? [
+          {
+            title: 'Pacote de fotos',
+            body: (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {cat.packages.map((p) => (
+                  <label key={p.id} className="space-y-3 rounded-xl border p-4">
+                    <input type="radio" name="package_id" value={p.id} required />
+                    <strong className="block">{p.name}</strong>
+                    <p className="whitespace-pre-wrap text-sm">{p.description}</p>
+                    <p className="font-semibold">{money(p.price)}</p>
+                    <p className="text-xs">
+                      Entrada: {money(p.entry_amount)} · Saldo:{' '}
+                      {money(Number(p.price) - Number(p.entry_amount))}
+                    </p>
+                  </label>
+                ))}
+              </div>
+            ),
+          },
+        ]
+      : []),
+    {
+      title: 'Conferir e enviar',
+      body: (
+        <div className="space-y-4">
+          {register ? (
+            <label className="flex gap-3 text-sm">
+              <input type="checkbox" name="data_consent" value="1" required />
+              Estou ciente do uso dos dados pela equipe para organizar e comunicar informações sobre
+              a formatura.
+            </label>
+          ) : guest ? (
+            <p className="text-sm">
+              Este cadastro não emite ingresso nem confirma pagamento. Limite de{' '}
+              {cat.max_extra_guests} extras por aluno.
+            </p>
+          ) : (
+            <>
+              <p className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border p-4 text-sm">
+                {boot.legal?.conditions[contract ? 'photos' : 'participation'] ||
+                  (contract ? cat.contract_terms : cat.authorization_terms)}
+              </p>
+              <label className="block space-y-2 text-sm">
+                Observações · opcional
+                <Textarea name="notes" maxLength={5000} />
+              </label>
+              <Field label="Assinatura: nome completo do responsável" name="signature" />
+              <label className="flex gap-3 text-sm">
+                <input type="checkbox" name="responsible" value="1" required />
+                Declaro ser responsável pelo aluno e confirmo os dados.
+              </label>
+              <label className="flex gap-3 text-sm">
+                <input type="checkbox" name="consent" value="1" required />
+                Li e aceito as condições apresentadas.
+              </label>
+            </>
+          )}
+          <LegalConsent action={action} image={!register && !guest} />
+        </div>
+      ),
+    },
+  ];
+  return (
+    <div className="space-y-5">
+      <PublicNotice catalog={cat} page={page} />
+      <PublicWizard
+      draftKey={register ? 'public-student' : undefined}
+      onRestore={(v: any) => {
+        setSchool(v.school_id || '');
+        setCls(v.class_id || '');
+      }}
+      steps={steps}
+      busy={busy}
+      error={error}
+      submit="Concluir envio"
+      onSubmit={async (f) => {
+        setBusy(true);
+        setError('');
+        try {
+          if (!register && !student) throw Error('Pesquise e selecione o aluno nos resultados.');
+          if (!guest && (register || !reuseAddress)) await checkAddress(f);
+          if (guest)
+            f.set(
+              'guests',
+              JSON.stringify(
+                guests.map((n) => ({
+                  name: f.get('name-' + n),
+                  whatsapp: f.get('whatsapp-' + n),
+                })),
+              ),
+            );
+          const result = await request(action, f);
+          if (action === 'authorize') {
+            const w = result.wristbands;
+            result.next_body = w?.pickup_location
+              ? `Pulseiras gratuitas liberadas. Retire em ${w.pickup_location}${w.pickup_hours ? ' · ' + w.pickup_hours : ''}${w.pickup_deadline ? ' · prazo: ' + formatPublicDate(w.pickup_deadline) : ''}. Você também receberá o aviso pelo WhatsApp cadastrado.`
+              : 'Pulseiras gratuitas liberadas. A equipe avisará pelo WhatsApp cadastrado onde retirar.';
+          }
+          onDone(result);
+          return true;
+        } catch (e: any) {
+          setError(e.message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+      />
+    </div>
+  );
+}
