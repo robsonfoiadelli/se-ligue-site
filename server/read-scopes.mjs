@@ -1,0 +1,81 @@
+// Projections are read-only and checked by Snapshot. Unknown endpoints keep full
+// loading; missing dependencies fail explicitly instead of silently hiding data.
+const catalog = ["schools", "classes", "packages", "seasons", "settings"];
+const graduation = [
+  ...catalog,
+  "students",
+  "authorizations",
+  "guests",
+  "contracts",
+  "official_students",
+  "wristbands",
+  "whatsapp_queue",
+  "free_groups",
+  "events",
+];
+const scopes = {
+  catalog,
+  settings: [...catalog, "users"],
+  directory_list: ["contacts"],
+  directory_detail: ["contacts", "contact_history", "contact_import_links"],
+  directory_export: ["contacts"],
+  contacts: graduation,
+  finance_schools: graduation,
+  attendance_schools: graduation,
+  graduation_overview: [...graduation, "calendar"],
+  summary: graduation,
+  school_overview: graduation,
+  school_comparison: graduation,
+  school_detail: graduation,
+  student_detail: [...graduation, "activity"],
+  student_progress: graduation,
+  school_activity_summary: ["calendar"],
+  panel_search: graduation,
+  site_overview: [...graduation, "fejef_entries", "study_items"],
+  school_contacts: ["schools", "settings"],
+  school_notes_list: ["schools", "school_notes"],
+  school_note_history: ["school_notes", "note_history"],
+  graduation_calendar_list: ["calendar", "schools"],
+  season_workspace: ["seasons"],
+  tags_list: ["settings"],
+  search: graduation,
+  student_phone_check: graduation,
+  activity: ["activity"],
+  legacy_list: ["legacy"],
+  legacy_detail: ["legacy"],
+  error_list: ["errors"],
+  fejef_list: ["fejef_entries", "settings"],
+  fejef_admin: ["fejef_entries", "settings"],
+  study_bank_list: ["study_items"],
+  study_bank_status: ["study_items"],
+  study_bank_sources: ["study_sources"],
+  study_bank_detail: ["study_items"],
+  mail_center_admin: ["settings", "mail_queue"],
+  communication_admin: catalog,
+  smtp_admin: ["settings"],
+  mail_queue_list: ["mail_queue"],
+  mail_queue_detail: ["mail_queue"],
+  backup_list: ["backups"],
+  backup_download: ["backups"],
+  wp_package_list: ["import_packages"],
+  wp_package_status: ["import_packages"],
+  wp_package_report: ["import_packages"],
+  wp_import_history: ["import_batches"],
+  wp_import_report: ["import_batches", "legacy"],
+  wp_import_records: ["legacy"],
+  wp_import_record: ["legacy"],
+  templates: ["settings"],
+  wristband_config: ["settings", "whatsapp_queue"],
+  wristband_list: graduation,
+  whatsapp_queue_list: ["whatsapp_queue", "students"],
+  official_students_list: graduation,
+  graduation_funnel: graduation,
+};
+export function readBuckets(action, data = {}) {
+  if (
+    ["list", "export", "xlsx"].includes(action) &&
+    ["students", "authorizations", "guests", "contracts"].includes(data.kind)
+  )
+    return graduation;
+  return scopes[action];
+}
