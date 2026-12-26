@@ -1,0 +1,45 @@
+{
+  "files": 85,
+  "cards": 22,
+  "cardBodies": 22,
+  "nativeSelects": 1,
+  "iconOnlyWithoutLabel": [],
+  "largeIcons": [
+    {
+      "file": "frontend/src/components/school-workspace.tsx",
+      "line": 127,
+      "tag": "GraduationCap",
+      "cl": "h-6 w-6"
+    },
+    {
+      "file": "frontend/src/fejef-public.tsx",
+      "line": 92,
+      "tag": "Icon",
+      "cl": "mb-5 h-8 w-8 text-sky-700"
+    },
+    {
+      "file": "frontend/src/graduation-public.tsx",
+      "line": 78,
+      "tag": "Icon",
+      "cl": "h-7 w-7"
+    },
+    {
+      "file": "frontend/src/study-app.tsx",
+      "line": 243,
+      "tag": "GraduationCap",
+      "cl": "h-8 w-8 text-primary"
+    }
+  ],
+  "overrides": [
+    {
+      "file": "frontend/src/components/school-overview.tsx",
+      "line": 52,
+      "cl": "p-4 sm:p-4"
+    },
+    {
+      "file": "frontend/src/components/schools.tsx",
+      "line": 312,
+      "cl": "space-y-3 p-8 sm:p-8 text-center text-muted-foreground"
+    }
+  ]
+}

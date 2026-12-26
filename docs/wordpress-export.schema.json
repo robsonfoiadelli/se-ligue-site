@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gruposeligue.com/schemas/wordpress-export-v1.json",
+  "title": "Se Ligue WordPress export v1",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "export_id",
+    "source",
+    "tables"
+  ],
+  "properties": {
+    "format": {
+      "const": "se-ligue.wordpress-export"
+    },
+    "version": {
+      "const": 1
+    },
+    "export_id": {
+      "type": "string",
+      "pattern": "^[-a-zA-Z0-9_]{8,100}$"
+    },
+    "exported_at": {
+      "type": "string"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "installation_id"
+      ],
+      "properties": {
+        "installation_id": {
+          "type": "string",
+          "pattern": "^[-a-zA-Z0-9_]{8,100}$"
+        },
+        "site_url": {
+          "type": "string"
+        },
+        "plugin_version": {
+          "type": "string"
+        }
+      }
+    },
+    "tables": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "entity",
+          "rows"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[-a-zA-Z0-9_]{1,120}$"
+          },
+          "entity": {
+            "enum": [
+              "schools",
+              "classes",
+              "students",
+              "authorizations",
+              "guests",
+              "packages",
+              "contracts",
+              "contacts",
+              "school_notes",
+              "calendar",
+              "fejef_entries",
+              "legacy"
+            ]
+          },
+          "season": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "data"
+              ],
+              "properties": {
+                "id": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "season": {
+                  "type": "integer",
+                  "minimum": 2000,
+                  "maximum": 2100
+                },
+                "data": {
+                  "type": "object"
+                },
+                "raw": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "mode": {
+      "enum": [
+        "all",
+        "contacts_only"
+      ]
+    },
+    "contact_mapping": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "surname": {
+            "type": "string"
+          },
+          "whatsapp": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "district": {
+            "type": "string"
+          },
+          "street": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "instagram": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

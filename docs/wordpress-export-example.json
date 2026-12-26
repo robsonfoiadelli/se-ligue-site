@@ -1,0 +1,78 @@
+{
+  "format": "se-ligue.wordpress-export",
+  "version": 1,
+  "export_id": "exemplo-2026-export-0001",
+  "exported_at": "2026-12-01T12:00:00Z",
+  "source": {
+    "installation_id": "wordpress-exemplo-0001",
+    "site_url": "https://exemplo.invalid",
+    "plugin_version": "exportador-v1"
+  },
+  "tables": [
+    {
+      "name": "wp_formatura_escolas",
+      "entity": "schools",
+      "rows": [
+        {
+          "id": "10",
+          "data": { "name": "Escola de demonstração", "hidden": 0 }
+        }
+      ]
+    },
+    {
+      "name": "wp_formatura_turmas",
+      "entity": "classes",
+      "rows": [
+        {
+          "id": "30",
+          "data": {
+            "name": "3º ANO A",
+            "school_ref": { "table": "wp_formatura_escolas", "id": "10" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "wp_formatura_alunos",
+      "entity": "students",
+      "season": 2026,
+      "rows": [
+        {
+          "id": "123",
+          "data": {
+            "name": "Aluno fictício do modelo",
+            "class_ref": { "table": "wp_formatura_turmas", "id": "30" },
+            "whatsapp": "11900000001",
+            "email": "",
+            "city": "Ferraz de Vasconcelos",
+            "district": "Centro",
+            "street": "Rua de demonstração",
+            "number": "10",
+            "created_at": "2026-02-01T10:00:00Z"
+          },
+          "raw": {
+            "_ID": "123",
+            "nome": "Aluno fictício",
+            "sobrenome": "do modelo",
+            "escola": "Escola de demonstração",
+            "turma": "3º ANO A"
+          }
+        }
+      ]
+    },
+    {
+      "name": "wp_inscricoes_eja",
+      "entity": "legacy",
+      "season": 2026,
+      "rows": [
+        {
+          "id": "55",
+          "data": {
+            "nome": "Registro fictício de outra tabela",
+            "observacao": "Tabela adicional preservada para revisão."
+          }
+        }
+      ]
+    }
+  ]
+}
