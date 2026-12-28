@@ -109,10 +109,16 @@ add("wristband_config", "admin", false, (s, c) => ({
 add("wristband_config_save", "admin", true, (s, c, d) => {
   for (const key of [
     ...publicConfigKeys,
+    "public_base_url",
     "wristband_message_template",
+    "pre_registration_message_template",
+    "pre_registration_guardian_message_template",
+    "student_completed_message_template",
+    "guardian_authorization_message_template",
+    "authorization_confirmed_message_template",
   ]) {
     if (d[key] === undefined) continue;
-    let value = clean(d[key], key === "wristband_message_template" ? 2000 : 500);
+    let value = clean(d[key], key.endsWith("_template") ? 2000 : 500);
     if (key === "help_whatsapp" && value) value = phone(value);
     if (key.endsWith("_deadline") || key.endsWith("_opens_at")) {
       if (value && Number.isNaN(Date.parse(value)))
@@ -487,9 +493,18 @@ export function graduationFunnel(s, c) {
     const photographed = off.length
       ? off.filter((v) => v.photographed).length
       : enrolled.filter((v) => v.photographed_at).length;
+    const preRegistered = s
+      .all("pre_registrations")
+      .filter(
+        (v) =>
+          v.season === c.season &&
+          !v.removed_at &&
+          (!classId || v.class_id === classId),
+      ).length;
     const values = {
       official: off.length,
       photographed,
+      pre_registered: preRegistered,
       enrolled: enrolled.length,
       authorized: authorized.length,
       packages: packages.size,
@@ -499,6 +514,7 @@ export function graduationFunnel(s, c) {
     const order = [
       "official",
       "photographed",
+      "pre_registered",
       "enrolled",
       "authorized",
       "packages",
@@ -527,7 +543,7 @@ export function graduationFunnel(s, c) {
     for (const row of rows.filter((v) => classIds.includes(v.class_id)))
       for (const [key, value] of Object.entries(row.stages))
         if (typeof value === "number") totals[key] = (totals[key] || 0) + value;
-    const order = ["official","photographed","enrolled","authorized","packages","wristbands_released","wristbands_picked_up"];
+    const order = ["official","photographed","pre_registered","enrolled","authorized","packages","wristbands_released","wristbands_picked_up"];
     totals.conversions = Object.fromEntries(order.slice(1).map((key,i)=>[key, totals[order[i]] ? Math.round(1000*(totals[key]||0)/totals[order[i]])/10 : null]));
     totals.baile = null;
     return { school_id: school.id, school_name: school.name, stages: totals };
@@ -535,6 +551,16 @@ export function graduationFunnel(s, c) {
   const pendencies = {
     not_photographed: official.filter((v) => !v.photographed),
     not_enrolled: official.filter((v) => !v.enrolled),
+    pre_not_completed: s
+      .all("pre_registrations")
+      .filter((v) => v.season === c.season && v.status === "awaiting_student" && !v.removed_at)
+      .map((v) => ({
+        id: v.id,
+        name: v.name,
+        whatsapp: v.whatsapp,
+        guardian_whatsapp: "",
+        ...classInfo(s, v.class_id),
+      })),
     not_authorized: students
       .filter((st) => !acceptedAuthorization(s, st.id))
       .map((st) => studentRow(s, st)),

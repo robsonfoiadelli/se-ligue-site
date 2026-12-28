@@ -40,6 +40,9 @@ import {
   ensureWristbands,
   submittedAddress,
   publicConfigKeys,
+  queueWhatsapp,
+  renderTemplate,
+  wristbandConfig,
 } from "./domain.mjs";
 export const handlers = new Map();
 export const add = (names, cap, write, fn) => {
@@ -70,6 +73,8 @@ const pub = new Set([
   "family_view",
   "free_admission_list",
   "family_contract_pdf",
+  "pre_registration_get",
+  "pre_registration_complete",
 ]);
 export async function dispatch(action, s, ctx, d = {}) {
   const h = handlers.get(action);
@@ -307,6 +312,22 @@ add("authorize", "", true, (s, c, d) => {
     created_at: now(),
   });
   const released = ensureWristbands(s, c, st);
+  const confirmConfig = wristbandConfig(s, c.season),
+    confirmClass = s.get("classes", st.class_id);
+  queueWhatsapp(s, c, {
+    event: "authorization_confirmed",
+    student_id: st.id,
+    to: row.whatsapp || st.guardian_whatsapp || "",
+    body: renderTemplate(confirmConfig.authorization_confirmed_message_template, {
+      ALUNO: st.name,
+      RESPONSAVEL: row.guardian || st.guardian_name || "responsável",
+      ESCOLA: confirmClass ? s.get("schools", confirmClass.school_id)?.name || "" : "",
+      TURMA: confirmClass?.name || "",
+      ANO: String(c.season),
+    }),
+    variables: { aluno: st.name, responsavel: row.guardian || "" },
+    dedupe_key: "authorization_confirmed:" + c.season + ":" + st.id,
+  });
   return ok("Autorização recebida. Pulseiras gratuitas liberadas.", {
     id: row.id,
     wristbands: released?.wristband || null,

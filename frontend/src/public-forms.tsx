@@ -1,6 +1,6 @@
 import { DraftValues, DraftNotice, useFormDraft } from './components/form-draft';
 import { StudentPhoneField } from './components/student-phone';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Textarea } from './components/ui/textarea';
@@ -428,6 +428,13 @@ export function PublicConfirmation({
         </p>
         {result.next_body && <p>{result.next_body}</p>}
         <div className="flex flex-wrap gap-3">
+          {result.forward_whatsapp_url && (
+            <Button asChild>
+              <a href={result.forward_whatsapp_url} target="_blank" rel="noopener">
+                Avisar meu pai/mãe pelo WhatsApp
+              </a>
+            </Button>
+          )}
           {nextActions.map((action: any) => (
             <Button asChild key={action.href + action.label}>
               <a href={action.href}>{action.label}</a>
@@ -509,7 +516,13 @@ function PublicSubmission({ onDone }: any) {
     guest = page === 'convidados-publico',
     contract = page === 'contratacao',
     action = register ? 'register' : guest ? 'guest_public' : contract ? 'contract' : 'authorize';
-  const state = useQuery('catalog'),
+  const preToken =
+      register && typeof location !== 'undefined'
+        ? new URLSearchParams(location.search).get('pre') || ''
+        : '',
+    preState = useQuery('pre_registration_get', { token: preToken }, false, 0, !!preToken),
+    pre = preState.data,
+    state = useQuery('catalog'),
     [school, setSchool] = useState(''),
     [cls, setCls] = useState(''),
     [student, setStudent] = useState<any>(null),
@@ -519,8 +532,27 @@ function PublicSubmission({ onDone }: any) {
     [error, setError] = useState(''),
     [reuseGuardian, setReuseGuardian] = useState(true),
     [reuseAddress, setReuseAddress] = useState(true);
-  if (state.loading) return <Busy />;
+  useEffect(() => {
+    if (pre) {
+      setSchool(String(pre.school_id || ''));
+      setCls(String(pre.class_id || ''));
+    }
+  }, [pre?.school_id, pre?.class_id]);
+  if (state.loading || (preToken && preState.loading)) return <Busy />;
   if (state.error) return <ErrorBox message={state.error} />;
+  if (preToken && preState.error)
+    return (
+      <div className="space-y-3">
+        <ErrorBox message={preState.error} />
+        <p className="text-sm">
+          Você ainda pode fazer a inscrição normal por esta página, sem o link:{' '}
+          <a className="font-medium underline" href={'inscricao?season=' + season}>
+            abrir inscrição
+          </a>
+          .
+        </p>
+      </div>
+    );
   const cat = state.data,
     open = register
       ? cat.registration_open
@@ -620,8 +652,8 @@ function PublicSubmission({ onDone }: any) {
             title: 'Aluno',
             body: (
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Nome completo do aluno" name="name" />
-                <StudentPhoneField />
+                <Field label="Nome completo do aluno" name="name" defaultValue={pre?.name || ''} />
+                <StudentPhoneField value={pre?.whatsapp_owner === 'aluno' ? pre?.whatsapp : ''} />
                 <Field label="E-mail de contato" name="email" type="email" required={false} />
               </div>
             ),
@@ -631,7 +663,11 @@ function PublicSubmission({ onDone }: any) {
             body: (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Nome completo do responsável" name="guardian_name" />
-                <PhoneField label="WhatsApp do responsável" name="guardian_whatsapp" />
+                <PhoneField
+                  label="WhatsApp do responsável"
+                  name="guardian_whatsapp"
+                  value={pre && pre.whatsapp_owner !== 'aluno' ? pre.whatsapp : ''}
+                />
               </div>
             ),
           },
@@ -842,7 +878,11 @@ function PublicSubmission({ onDone }: any) {
                 })),
               ),
             );
-          const result = await request(action, f);
+          if (preToken) f.set('token', preToken);
+          const result = await request(preToken ? 'pre_registration_complete' : action, f);
+          if (preToken)
+            result.next_body =
+              'Cadastro concluído! Agora toque em “Avisar meu pai/mãe pelo WhatsApp” para encaminhar o link da autorização. A equipe também já enfileirou a mensagem automática para o responsável.';
           if (action === 'authorize') {
             const w = result.wristbands;
             result.next_body = w?.pickup_location

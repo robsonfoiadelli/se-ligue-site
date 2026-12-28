@@ -5,10 +5,12 @@ import { Textarea } from './ui/textarea';
 import { Block } from './admin-kit';
 import { Busy, ErrorBox, Field, SelectField, useQuery } from './shared';
 import { boot, request } from '@/lib/api';
+import jsQR from 'jsqr';
 
 const stageLabels: any = {
   official: 'Lista oficial',
   photographed: 'Fotografados',
+  pre_registered: 'Pré-cadastrados (plaquinha)',
   enrolled: 'Inscritos',
   authorized: 'Autorizados',
   packages: 'Pacotes',
@@ -18,6 +20,7 @@ const stageLabels: any = {
 const pendencyLabels: any = {
   not_photographed: 'Não fotografados',
   not_enrolled: 'Na lista oficial, sem inscrição',
+  pre_not_completed: 'Pré-cadastrados que não completaram o cadastro',
   not_authorized: 'Inscritos sem autorização confirmada',
   without_package: 'Autorizados sem pacote de fotos',
   wristband_not_released: 'Autorizados aguardando sincronização da pulseira',
@@ -78,6 +81,7 @@ export function GraduationOps({ catalog, can, notify }: any) {
       version,
       tab === 'wristbands',
     ),
+    plaquinhas = useQuery('plaquinha_list', {}, false, version, tab === 'plaquinhas'),
     official = useQuery(
       'official_students_list',
       { school_id: school, class_id: cls },
@@ -108,6 +112,7 @@ export function GraduationOps({ catalog, can, notify }: any) {
         {[
           ['funnel', 'Funil por escola/turma'],
           ['wristbands', 'Pulseiras'],
+          ['plaquinhas', 'Plaquinhas e pré-cadastro'],
           ['official', 'Lista oficial e plaquinhas'],
           ...(boot.user.role === 'admin' ? [['config', 'Prazos, retirada e WhatsApp']] : []),
         ].map(([id, label]) => (
@@ -122,6 +127,9 @@ export function GraduationOps({ catalog, can, notify }: any) {
       )}
       {tab === 'wristbands' && (
         <Wristbands state={wristbands} run={run} busy={busy} can={can} />
+      )}
+      {tab === 'plaquinhas' && (
+        <Plaquinhas state={plaquinhas} catalog={catalog} cls={cls} run={run} busy={busy} refresh={refresh} notify={notify} setError={setError} />
       )}
       {tab === 'official' && (
         <Official state={official} catalog={catalog} cls={cls} setCls={setCls} run={run} busy={busy} />
@@ -425,6 +433,22 @@ function Config({ state, queue, run, busy }: any) {
           <Textarea id="cfg-template" rows={5} value={config.wristband_message_template || ''} onChange={(e:any)=>setValues({...config,wristband_message_template:e.target.value})} />
           <p className="text-xs text-muted-foreground">Variáveis: {'{ALUNO} {RESPONSAVEL} {ESCOLA} {TURMA} {LOCAL} {HORARIO} {PRAZO} {ANO}'}</p>
         </div>
+        {[
+          ['public_base_url','Endereço público do site (para os links das mensagens)'],
+        ].map(([key,label]:any)=>field(key,label,'url'))}
+        {[
+          ['pre_registration_message_template','Mensagem 1 · pré-cadastro (número do aluno)'],
+          ['pre_registration_guardian_message_template','Mensagem 1 · pré-cadastro (número da mãe/pai/responsável)'],
+          ['student_completed_message_template','Mensagem 2 · êxito do aluno ao completar o cadastro'],
+          ['guardian_authorization_message_template','Mensagem 3 · responsável precisa autorizar'],
+          ['authorization_confirmed_message_template','Mensagem 4 · autorização confirmada ao responsável'],
+        ].map(([key,label]:any)=>(
+          <div className="space-y-2" key={key}>
+            <label className="text-sm font-medium" htmlFor={'cfg-'+key}>{label}</label>
+            <Textarea id={'cfg-'+key} rows={3} value={config[key] || ''} onChange={(e:any)=>setValues({...config,[key]:e.target.value})} />
+          </div>
+        ))}
+        <p className="text-xs text-muted-foreground">Variáveis das mensagens: {'{ALUNO} {RESPONSAVEL} {ESCOLA} {TURMA} {CODIGO} {LINK} {ANO}'}</p>
         <Button disabled={busy} onClick={()=>run('wristband_config_save', config)}>Salvar e liberar fila</Button>
       </Block>
       <Block title="Fila de WhatsApp">
@@ -441,6 +465,245 @@ function Config({ state, queue, run, busy }: any) {
             </ul>
             {!queue.data.rows.length && <p className="text-sm">Nenhuma mensagem na fila.</p>}
           </>
+        )}
+      </Block>
+    </div>
+  );
+}
+
+async function readQrCode(file: File): Promise<string> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(image.data, canvas.width, canvas.height)?.data || '';
+  } catch {
+    return '';
+  }
+}
+
+function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError }: any) {
+  const [uploading, setUploading] = useState(false),
+    [selected, setSelected] = useState<number[]>([]),
+    [edits, setEdits] = useState<any>({}),
+    [photos, setPhotos] = useState<any>({});
+  if (state.loading) return <Busy />;
+  if (state.error) return <ErrorBox message={state.error} />;
+  const d = state.data,
+    pending = d.rows.filter((r: any) => r.status === 'pending_review'),
+    toggle = (id: number) =>
+      setSelected(selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]),
+    value = (r: any, key: string) => edits[r.id]?.[key] ?? r[key] ?? '',
+    setValue = (r: any, key: string, v: any) =>
+      setEdits({ ...edits, [r.id]: { ...r, ...edits[r.id], [key]: v } });
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setUploading(true);
+    setError('');
+    try {
+      const list = [...files].slice(0, 60),
+        codes = await Promise.all(list.map(readQrCode)),
+        form = new FormData();
+      list.forEach((f) => form.append('photos', f));
+      form.append('codes', JSON.stringify(codes));
+      if (cls) form.append('class_id', cls);
+      const r = await request('plaquinha_upload', form);
+      notify(r.message);
+      refresh((v: number) => v + 1);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setUploading(false);
+    }
+  }
+  async function showPhoto(r: any) {
+    if (photos[r.id]) return;
+    try {
+      const out = await request('plaquinha_photo', undefined, { id: r.id });
+      setPhotos({ ...photos, [r.id]: out.data_url });
+    } catch (e: any) {
+      setError(e.message);
+    }
+  }
+  return (
+    <div className="space-y-5">
+      <Block title="Subir fotos das plaquinhas">
+        <p className="text-sm text-muted-foreground">
+          Envie as fotos das plaquinhas em lote (até 60 por vez). O código do QR é lido
+          automaticamente aqui no navegador; nome, escola, série e WhatsApp escritos à mão você
+          confere e corrige abaixo, com a foto ao lado. <strong>Nada é gerado nem enviado sem o seu OK.</strong>{' '}
+          Se selecionar a turma no filtro acima, ela já vem preenchida no lote.
+        </p>
+        <div className="space-y-2">
+          <label className="text-sm font-medium" htmlFor="plaquinha_files">
+            Fotos das plaquinhas
+          </label>
+          <Input
+            id="plaquinha_files"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            disabled={uploading}
+            onChange={(e: any) => upload(e.target.files)}
+          />
+          {uploading && <p className="text-sm">Lendo os QR Codes e enviando…</p>}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {d.totals.pending_review} aguardando conferência · {d.totals.approved} aprovadas ·{' '}
+          {d.totals.awaiting_student} pré-cadastros aguardando o aluno completar ·{' '}
+          {d.totals.completed} cadastros concluídos.
+        </p>
+      </Block>
+      <Block title="Conferência das plaquinhas">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={busy || !selected.length}
+            onClick={async () => {
+              for (const r of pending.filter((v: any) => selected.includes(v.id)))
+                if (edits[r.id]) await run('plaquinha_save', { ...r, ...edits[r.id] });
+              await run('plaquinha_approve', { ids: JSON.stringify(selected) });
+              setSelected([]);
+            }}
+          >
+            Dar OK nos selecionados ({selected.length})
+          </Button>
+          <span className="self-center text-xs text-muted-foreground">
+            O OK gera o pré-cadastro e enfileira a mensagem de WhatsApp (provedor ainda não
+            configurado: fica na fila, sem envio real).
+          </span>
+        </div>
+        <div className="space-y-4">
+          {pending.map((r: any) => (
+            <article key={r.id} className="rounded-xl border p-4">
+              <div className="flex flex-wrap items-start gap-4">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-5 w-5"
+                  aria-label={'Selecionar plaquinha ' + (r.code || r.file_name)}
+                  checked={selected.includes(r.id)}
+                  onChange={() => toggle(r.id)}
+                />
+                <div className="w-56 shrink-0 space-y-2">
+                  {photos[r.id] ? (
+                    <img src={photos[r.id]} alt={'Foto da plaquinha ' + (r.code || '')} className="w-full rounded-lg border" />
+                  ) : (
+                    <Button variant="outline" onClick={() => showPhoto(r)}>
+                      Ver foto da plaquinha
+                    </Button>
+                  )}
+                  <p className="break-all text-xs text-muted-foreground">
+                    {r.file_name}
+                    {r.code_source === 'qr'
+                      ? ' · código lido do QR'
+                      : r.code_source === 'filename'
+                        ? ' · código pelo nome do arquivo'
+                        : ' · código não lido, confira na foto'}
+                  </p>
+                </div>
+                <div className="grid min-w-64 flex-1 gap-3 sm:grid-cols-2">
+                  <Field label="Código da plaquinha" name={'code-' + r.id} value={value(r, 'code')} onChange={(e: any) => setValue(r, 'code', e.target.value)} />
+                  <Field label="Nome completo do aluno" name={'name-' + r.id} value={value(r, 'name')} onChange={(e: any) => setValue(r, 'name', e.target.value)} />
+                  <SelectField
+                    label="Escola"
+                    name={'school-' + r.id}
+                    value={String(value(r, 'school_id') || '')}
+                    onChange={(e: any) => setValue(r, 'school_id', e.target.value)}
+                  >
+                    <option value="">Selecione</option>
+                    {catalog.schools.map((s: any) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </SelectField>
+                  <SelectField
+                    label="Série / turma"
+                    name={'class-' + r.id}
+                    value={String(value(r, 'class_id') || '')}
+                    onChange={(e: any) => {
+                      const cl = catalog.classes.find((c: any) => String(c.id) === e.target.value);
+                      setEdits({
+                        ...edits,
+                        [r.id]: {
+                          ...r,
+                          ...edits[r.id],
+                          class_id: e.target.value,
+                          class_name: cl?.name || '',
+                          school_id: cl?.school_id || value(r, 'school_id'),
+                        },
+                      });
+                    }}
+                  >
+                    <option value="">Selecione</option>
+                    {catalog.classes
+                      .filter((c: any) => !value(r, 'school_id') || String(c.school_id) === String(value(r, 'school_id')))
+                      .map((c: any) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                  </SelectField>
+                  <Field label="WhatsApp da plaquinha" name={'whatsapp-' + r.id} type="tel" inputMode="tel" value={value(r, 'whatsapp')} onChange={(e: any) => setValue(r, 'whatsapp', e.target.value)} />
+                  <SelectField
+                    label="De quem é esse número?"
+                    name={'owner-' + r.id}
+                    value={value(r, 'whatsapp_owner') || 'aluno'}
+                    onChange={(e: any) => setValue(r, 'whatsapp_owner', e.target.value)}
+                  >
+                    <option value="aluno">Do aluno</option>
+                    <option value="mae">Da mãe</option>
+                    <option value="pai">Do pai</option>
+                    <option value="responsavel">De outro responsável</option>
+                  </SelectField>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => run('plaquinha_save', { ...r, ...edits[r.id] })}>
+                  Salvar conferência
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (edits[r.id]) await run('plaquinha_save', { ...r, ...edits[r.id] });
+                    await run('plaquinha_approve', { ids: JSON.stringify([r.id]) });
+                  }}
+                >
+                  Conferido, dar OK
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => run('plaquinha_discard', { id: r.id })}>
+                  Descartar
+                </Button>
+              </div>
+            </article>
+          ))}
+          {!pending.length && (
+            <p className="text-sm text-muted-foreground">Nenhuma plaquinha aguardando conferência.</p>
+          )}
+        </div>
+      </Block>
+      <Block title="Pré-cadastros gerados">
+        <ul className="divide-y text-sm">
+          {d.pre_registrations.map((r: any) => (
+            <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2">
+              <span>
+                <strong>{r.name}</strong> · {r.code}
+              </span>
+              <span className="text-muted-foreground">
+                {r.school_name} · {r.class_name} ·{' '}
+                {r.status === 'awaiting_student'
+                  ? 'aguardando aluno completar'
+                  : r.status === 'completed'
+                    ? 'cadastro concluído'
+                    : 'já estava inscrito'}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {!d.pre_registrations.length && (
+          <p className="text-sm text-muted-foreground">Nenhum pré-cadastro ainda.</p>
         )}
       </Block>
     </div>

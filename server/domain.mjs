@@ -33,6 +33,8 @@ export const annual = new Set([
   "official_students",
   "wristbands",
   "whatsapp_queue",
+  "plaquinha_uploads",
+  "pre_registrations",
 ]);
 export const bool = (v) => v === true || v === 1 || v === "1" || v === "on";
 export const paginate = (rows, q = {}) => {
@@ -111,13 +113,64 @@ export function publicConfig(s, season) {
 }
 export const defaultWristbandTemplate =
   "Olá, {RESPONSAVEL}! A autorização de {ALUNO} ({ESCOLA} · {TURMA}) foi confirmada. As pulseiras gratuitas do aluno, do pai e da mãe já estão liberadas para retirada em {LOCAL}. Horário: {HORARIO}. Prazo: {PRAZO}. Se o prazo passar, as pulseiras dos pais passam a ser pagas.";
+export const messageTemplates = {
+  wristband_message_template: defaultWristbandTemplate,
+  pre_registration_message_template:
+    "Oi, {ALUNO}! A gente fez a sua foto na escola ({ESCOLA} · {TURMA}) e esse já foi o seu pré-cadastro na formatura, que é gratuita. Pra completar o seu cadastro, clique aqui: {LINK}",
+  student_completed_message_template:
+    "Pronto, {ALUNO}! Seu cadastro na formatura foi concluído. Agora falta só o seu responsável autorizar a sua participação — já mandamos a mensagem pra ele.",
+  guardian_authorization_message_template:
+    "Olá, {RESPONSAVEL}! {ALUNO} ({ESCOLA} · {TURMA}) fez a inscrição na formatura, que é gratuita. Pra validar a inscrição, você precisa preencher a autorização aqui: {LINK}",
+  authorization_confirmed_message_template:
+    "Autorização confirmada, {RESPONSAVEL}! A participação de {ALUNO} na formatura está validada.",
+  pre_registration_guardian_message_template:
+    "Olá! Aqui é da equipe Se Ligue, sobre a formatura de {ALUNO} ({ESCOLA} · {TURMA}), que é gratuita. Fizemos a foto dele(a) na escola e esse já foi o pré-cadastro. Pra completar o cadastro, é só abrir este link (ou encaminhar pro aluno): {LINK}",
+};
 export function wristbandConfig(s, season) {
   return {
     ...publicConfig(s, season),
-    wristband_message_template:
-      setting(s, "wristband_message_template", season, "") ||
-      defaultWristbandTemplate,
+    public_base_url: setting(s, "public_base_url", season, ""),
+    ...Object.fromEntries(
+      Object.entries(messageTemplates).map(([key, fallback]) => [
+        key,
+        setting(s, key, season, "") || fallback,
+      ]),
+    ),
   };
+}
+export function renderTemplate(template, values) {
+  return Object.entries(values).reduce(
+    (text, [key, value]) => text.replaceAll("{" + key + "}", value ?? ""),
+    template,
+  );
+}
+export function publicLink(s, season, path) {
+  const base = clean(setting(s, "public_base_url", season, ""), 500).replace(/\/$/, "");
+  return (base ? base + "/" : "") + path;
+}
+// Fila única de WhatsApp. Provedor oficial ainda não configurado (pausado até
+// 10/01/2027): tudo fica "queued"/"missing_phone", nada é enviado de verdade.
+// Idempotente por dedupe_key.
+export function queueWhatsapp(s, ctx, { event, student_id = null, pre_registration_id = null, to = "", body, template = event, variables = {}, dedupe_key }) {
+  const existing = s
+    .all("whatsapp_queue")
+    .find((v) => v.dedupe_key === dedupe_key && !v.cancelled_at);
+  if (existing) return existing;
+  return s.add("whatsapp_queue", {
+    season: ctx.season,
+    event,
+    student_id,
+    pre_registration_id,
+    to,
+    template,
+    body,
+    variables,
+    status: to ? "queued" : "missing_phone",
+    provider: "not_configured",
+    dedupe_key,
+    attempts: 0,
+    created_at: now(),
+  });
 }
 export function wristbandMessage(s, season, student, config = wristbandConfig(s, season)) {
   const cl = s.get("classes", student.class_id),

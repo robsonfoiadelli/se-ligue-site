@@ -16,6 +16,7 @@ import "./legal.mjs";
 import "./study.mjs";
 import "./tickets.mjs";
 import "./graduation-ops.mjs";
+import "./pre-registration.mjs";
 import "./communications.mjs";
 import "./content.mjs";
 import "./operations.mjs";
@@ -157,7 +158,7 @@ export async function createApp(options = {}) {
     storage: multer.memoryStorage(),
     limits: {
       fileSize: 50 * 1024 * 1024,
-      files: 1,
+      files: 61,
       fields: 30,
       fieldSize: 2000000,
     },
@@ -580,7 +581,7 @@ export async function createApp(options = {}) {
   });
   async function api(req, res) {
     const action = String(req.query.action || "");
-    let ctx = { ...req.ctx, action, dataDir, file: req.file },
+    let ctx = { ...req.ctx, action, dataDir, file: req.file, files: req.files?.photos || [] },
       d = { ...req.query, ...req.body };
     if (req.path.startsWith("/directory")) ctx.action = "directory_" + action;
     if (!req.ctx.user) rate(req, "public-api", 150);
@@ -741,6 +742,7 @@ export async function createApp(options = {}) {
         { name: "file", maxCount: 1 },
         { name: "backup", maxCount: 1 },
         { name: "image", maxCount: 1 },
+        { name: "photos", maxCount: 60 },
       ])(req, res, next);
     },
     (req, res, next) => {

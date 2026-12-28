@@ -67,11 +67,12 @@ test("autorização aceita reaproveita dados, libera pulseiras e enfileira Whats
   assert.equal(out.whatsapp_message_status, "pending_configuration");
   assert.equal(s.all("authorizations")[0].street, "Rua Fictícia");
   assert.equal(s.all("authorizations")[0].guardian, "Responsável Fictício");
-  assert.equal(s.all("whatsapp_queue").length, 1);
+  // Rodada 2: confirmação ao responsável + aviso de retirada das pulseiras.
+  assert.equal(s.all("whatsapp_queue").length, 2);
 
   await dispatch("student_free_prepare", s, { ...admin, action: "student_free_prepare" }, { student_id: 1 });
   assert.equal(s.all("wristbands").length, 1);
-  assert.equal(s.all("whatsapp_queue").length, 1);
+  assert.equal(s.all("whatsapp_queue").length, 2);
 
   const saved = await dispatch("wristband_config_save", s, { ...admin, action: "wristband_config_save" }, {
     wristband_pickup_location: "Secretaria fictícia",
@@ -80,7 +81,7 @@ test("autorização aceita reaproveita dados, libera pulseiras e enfileira Whats
     help_whatsapp: "11999990003",
   });
   assert.equal(saved.activated, 1);
-  const queue = s.all("whatsapp_queue")[0];
+  const queue = s.all("whatsapp_queue").find((v) => v.event === "wristband_pickup");
   assert.equal(queue.status, "queued");
   assert.match(queue.body, /Secretaria fictícia/);
   assert.match(queue.body, /pulseiras dos pais passam a ser pagas/);
