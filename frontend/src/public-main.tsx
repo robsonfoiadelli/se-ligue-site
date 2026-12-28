@@ -1,16 +1,16 @@
 const AccessPage = React.lazy(() => import('./components/access-page').then((m) => ({ default: m.AccessPage })));
-import { EditablePublic } from './public-layout';
+import { EditablePublic, PublicBreadcrumb, PublicFooter, PublicHeader, PublicScrollProgress, SceneHero, TextLink } from './public-layout';
 import React, { Suspense } from 'react';
 const GraduationPublic = React.lazy(() => import('./graduation-public').then((m) => ({ default: m.GraduationPublic })));
 const FejefPublic = React.lazy(() => import('./fejef-public').then((m) => ({ default: m.FejefPublic })));
 import { createRoot } from 'react-dom/client';
-import { LegalFooter } from './public-home';
 const Home = React.lazy(() => import('./public-home').then((m) => ({ default: m.Home })));
 const PublicForms = React.lazy(() => import('./public-forms').then((m) => ({ default: m.PublicForms })));
 const PublicTickets = React.lazy(() => import('./public-tickets').then((m) => ({ default: m.PublicTickets })));
 const PublicAdmissions = React.lazy(() => import('./public-tickets').then((m) => ({ default: m.PublicAdmissions })));
 const Family = React.lazy(() => import('./public-tickets').then((m) => ({ default: m.Family })));
 import { Button } from './components/ui/button';
+import { ChevronDown, GraduationCap, ShieldCheck } from 'lucide-react';
 import { boot } from './lib/api';
 import './index.css';
 import './panel-design.css';
@@ -33,7 +33,7 @@ class Boundary extends React.Component<any, any> {
 function LegalDocument() {
   const d = boot.document;
   return (
-    <article className="public-document v5-legal mx-auto max-w-4xl space-y-5">
+    <article className="public-document">
       <h1 className="text-3xl font-bold">{d?.title || 'Documentos em preparação'}</h1>
       <nav className="flex flex-wrap gap-3 text-sm text-sky-700">
         {[
@@ -158,8 +158,7 @@ function PublicAppInner() {
   if (['login', 'cadastro', 'recuperar-senha', 'redefinir-senha'].includes(boot.page))
     return <AccessPage />;
   if (boot.page === 'index') return <Home />;
-  const auth = ['login', 'recuperar-senha', 'redefinir-senha'].includes(boot.page),
-    legal = [
+  const legal = [
       'privacidade',
       'lgpd',
       'termos-de-uso',
@@ -172,99 +171,128 @@ function PublicAppInner() {
     c = boot.content,
     fejef = ['fejef', 'fejef-voluntario', 'fejef-visitante', 'privacidade-fejef'].includes(
       boot.page,
-    );
+    ),
+    titles: any = {
+      formatura: 'Formaturas Se Ligue',
+      inscricao: 'Inscrição do aluno',
+      autorizacao: 'Autorização para a formatura',
+      contratacao: 'Contratação de fotos',
+      'convidados-publico': 'Cadastro de convidados',
+      convites: 'Convites extras',
+      ingressos: 'Meus ingressos',
+      familia: 'Portal da família',
+      fejef: 'FEJEF',
+      'fejef-visitante': 'Inscrição de visitante',
+      'fejef-voluntario': 'Inscrição de voluntário',
+      privacidade: 'Política de privacidade',
+      lgpd: 'Central LGPD',
+      'termos-de-uso': 'Termos de uso',
+      cookies: 'Cookies',
+      'termos-fotos': 'Condições das fotos',
+      'termos-convites': 'Condições dos convites',
+      'termos-participacao': 'Termos de participação',
+      'autorizacao-imagem': 'Autorização de imagem',
+      'privacidade-fejef': 'Privacidade FEJEF',
+    },
+    title = titles[boot.page] || boot.title,
+    back = fejef ? 'fejef' : legal ? './' : 'formatura',
+    backLabel = fejef
+      ? 'Voltar para FEJEF'
+      : legal
+        ? 'Voltar ao início'
+        : 'Voltar para Formaturas Se Ligue';
   return (
     <div className="public-site public-interior min-h-screen">
-      <a className="skip-content" href="#public-content">
+      <a
+        className="skip"
+        href="#conteudo"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('conteudo')?.focus();
+        }}
+      >
         Pular para conteúdo
       </a>
-      <header className="public-header">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5">
-          <a href="./">
-            {boot.logo ? (
-              <img
-                className="h-16 max-w-48 object-contain object-left"
-                src={boot.logo}
-                alt={boot.brand}
-              />
-            ) : (
-              <strong>{boot.brand}</strong>
-            )}
-          </a>
-          <nav className="v5-interior-nav" aria-label="Navegação principal">
-            <a href="./">Início</a>
-            <a href="formatura" aria-current={boot.page === 'formatura' ? 'page' : undefined}>
-              Formaturas
-            </a>
-            <a href="fejef">FEJEF</a>
-            <a href="familia">Portal da família</a>
-          </nav>
-        </div>
-      </header>
-      <main
-        id="public-content"
-        className={
-          'public-main mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 ' +
-          (['inscricao', 'autorizacao', 'contratacao', 'convidados-publico'].includes(boot.page)
-            ? 'sl-focused-form'
-            : '')
-        }
-      >
+      <PublicHeader />
+      <PublicScrollProgress />
+      <main id="conteudo" tabIndex={-1} className="page-enter">
         {boot.page === 'formatura' ? (
           <GraduationPublic />
         ) : fejef ? (
           <FejefPublic />
         ) : legal ? (
-          <LegalDocument />
+          <>
+            <PublicBreadcrumb back={back} backLabel={backLabel} current={title} />
+            <SceneHero
+              variant="compact"
+              title={title}
+              label={
+                <>
+                  <ShieldCheck size={17} aria-hidden="true" /> Grupo Se Ligue
+                </>
+              }
+            />
+            <div className="shell legal-content">
+              <LegalDocument />
+            </div>
+          </>
         ) : (
           <EditablePublic>
-            <section className="public-page-hero native-reveal v5-scene-hero v5-scene-compact">
-              <div className="v5-scene-media" aria-hidden="true">
-                <img src={c?.image || 'assets/home/turma.jpg'} alt="" />
+            <PublicBreadcrumb back={back} backLabel={backLabel} current={title} />
+            <div className="public-page-hero">
+              <SceneHero
+                variant="compact"
+                title={title}
+                description={c?.overview || boot.intro}
+                image={boot.page === 'contratacao' ? 'assets/home/momento-3.jpg' : 'assets/home/momento-1.jpg'}
+                label={
+                  <>
+                    <GraduationCap size={18} aria-hidden="true" /> Formaturas Se Ligue
+                  </>
+                }
+              />
+            </div>
+            <section className="shell v2-form-layout">
+              <div className="journey-main">
+                <section id="formulario" className="public-form">
+                  {['inscricao', 'autorizacao', 'contratacao', 'convidados-publico'].includes(
+                    boot.page,
+                  ) ? (
+                    <PublicForms />
+                  ) : boot.page === 'convites' ? (
+                    <PublicTickets />
+                  ) : boot.page === 'ingressos' ? (
+                    <PublicAdmissions />
+                  ) : (
+                    <Family />
+                  )}
+                </section>
+                {c?.faq?.length > 0 && (
+                  <section className="section faq public-faq">
+                    <h2>{c.faq_title || 'Perguntas frequentes'}</h2>
+                    <div>
+                      {c.faq.map((f: any, i: number) => (
+                        <details key={i}>
+                          <summary>
+                            {f.question}
+                            <ChevronDown size={20} aria-hidden="true" />
+                          </summary>
+                          <p>{f.answer}</p>
+                        </details>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
-              <div className="v5-scene-shade" aria-hidden="true" />
-              <div className="v5-scene-body">
-                <span className="v5-scene-label">{c?.eyebrow || 'ORGANIZAÇÃO DE FORMATURAS'}</span>
-                <h1>
-                  {boot.title ||
-                    {
-                      familia: 'Acompanhamento da família',
-                      ingressos: 'Seus ingressos',
-                      convites: 'Convites extras',
-                    }[boot.page]}
-                </h1>
-                <p className="whitespace-pre-wrap">{boot.intro}</p>
-                {c && (
-                  <div className="hero-actions v5-scene-actions">
-                    <a className="site-button v5-action-lime" href="#formulario">
-                      {c.button}
-                    </a>
+              <aside className="v2-form-help" aria-label="Como funciona">
+                {c?.form_intro && (
+                  <div className="prepare">
+                    <b>Antes de começar</b>
+                    <p>{c.form_intro}</p>
                   </div>
                 )}
-              </div>
-            </section>
-            <div className="v5-form-layout">
-              <section
-                id="formulario"
-                className="public-form v5-wizard scroll-mt-6 space-y-5"
-              >
-                <h2 className="text-2xl font-semibold">{c?.form_title}</h2>
-                <p className="text-sm text-muted-foreground">{c?.form_intro}</p>
-                {['inscricao', 'autorizacao', 'contratacao', 'convidados-publico'].includes(
-                  boot.page,
-                ) ? (
-                  <PublicForms />
-                ) : boot.page === 'convites' ? (
-                  <PublicTickets />
-                ) : boot.page === 'ingressos' ? (
-                  <PublicAdmissions />
-                ) : (
-                  <Family />
-                )}
-              </section>
-              {c?.steps?.length > 0 && (
-                <aside className="v5-form-help" aria-label="Como funciona">
-                  <div className="v5-journey-guide">
+                {c?.steps?.length > 0 && (
+                  <div className="journey-guide">
                     <h2>{c.steps_title}</h2>
                     {c.steps.map((step: any, i: number) => (
                       <div key={i}>
@@ -276,40 +304,28 @@ function PublicAppInner() {
                       </div>
                     ))}
                   </div>
-                </aside>
-              )}
-            </div>
-            <AdditionalInformation content={c ? { ...c, steps: [] } : c} expanded={false} />
-            {c?.faq?.length > 0 && (
-              <section className="public-faq v5-faq space-y-3">
-                <h2 className="text-xl font-semibold">{c.faq_title}</h2>
-                {c.faq.map((f, i) => (
-                  <details key={i}>
-                    <summary className="cursor-pointer font-medium">{f.question}</summary>
-                    <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-                      {f.answer}
-                    </p>
-                  </details>
-                ))}
-              </section>
-            )}
-            {c?.whatsapp && (
-              <Button asChild variant="outline">
-                <a
-                  href={'https://wa.me/' + (c.whatsapp.length <= 11 ? '55' : '') + c.whatsapp}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Falar com a organização
-                </a>
-              </Button>
-            )}
+                )}
+                <div className="v2-help-foot">
+                  <p>
+                    Precisa de ajuda?
+                    <br />
+                    {c?.whatsapp ? (
+                      <TextLink
+                        href={'https://wa.me/' + (c.whatsapp.length <= 11 ? '55' : '') + c.whatsapp}
+                      >
+                        Falar com a organização
+                      </TextLink>
+                    ) : (
+                      <TextLink href="formatura">Volte para as informações do projeto</TextLink>
+                    )}
+                  </p>
+                </div>
+              </aside>
+            </section>
           </EditablePublic>
         )}
       </main>
-      <footer className="mx-auto max-w-6xl px-5">
-        <LegalFooter />
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

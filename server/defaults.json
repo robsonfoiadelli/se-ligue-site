@@ -1,565 +1,565 @@
 {
-    "home": {
-        "institutional_eyebrow": "GRUPO SE LIGUE · FERRAZ DE VASCONCELOS",
-        "institutional_title": "Gente que se liga. Futuros que se transformam.",
-        "institutional_intro": "Somos um grupo de inclusão social e educacional que conecta jovens, educação e oportunidades em Ferraz de Vasconcelos. Acreditamos no protagonismo de quem quer transformar a própria história e a comunidade.",
-        "institutional_button": "Conheça os projetos",
-        "institutional_history_title": "Uma ideia na escola. Uma história pela cidade.",
-        "institutional_history": "O Se Ligue nasceu em 2006, por iniciativa de Renato Ramos, o Renatinho Se Ligue, então com 13 anos. O que começou com a vontade de transformar a realidade da própria escola ganhou a cidade, reunindo estudantes em ações de educação e cidadania.",
-        "institutional_projects_title": "Mais de um caminho para fazer a diferença.",
-        "institutional_fejef_text": "Uma feira para descobrir cursos, conversar com instituições de ensino, conhecer profissões e ampliar suas possibilidades.",
-        "institutional_graduation_text": "Celebramos a trajetória dos estudantes e reunimos famílias para reconhecer cada conquista. Encontre inscrições, autorizações e informações sobre as fotos.",
-        "institutional_study_title": "Seu próximo passo também pode ser a universidade.",
-        "institutional_study_text": "Conheça nossa página de preparação para vestibulares: pratique questões, organize seus estudos e avance nas trilhas do AprovaQuest, no seu ritmo.",
-        "institutional_contact_text": "Quer acompanhar os projetos, participar das ações ou conversar com a equipe? Se ligue nos nossos canais e fique por perto.",
-        "institutional_instagram": "https:\/\/www.instagram.com\/_seligue\/",
-        "gallery_fejef_version": "1",
-        "brand": "Grupo Se Ligue",
-        "tagline": "Trabalhando por uma Ferraz melhor",
-        "favicon": "assets\/home\/favicon.png",
-        "logo": "assets\/home\/logo-2027.png",
-        "logo_alt": "Grupo Se Ligue",
-        "accent": "#a0cf00",
-        "primary": "#0065bf",
-        "nav": [
-            {
-                "label": "O projeto",
-                "href": "#projeto"
-            },
-            {
-                "label": "Melhores momentos",
-                "href": "#momentos"
-            },
-            {
-                "label": "Formaturas",
-                "href": "inscricao"
-            },
-            {
-                "label": "Contato",
-                "href": "#contato"
-            }
-        ],
-        "header_button": "Inscrição do aluno",
-        "header_href": "inscricao",
-        "team_label": "Acesso da equipe",
-        "video_eyebrow": "GRUPO SE LIGUE • FERRAZ DE VASCONCELOS",
-        "video_title": "Uma conquista. Muitas histórias.",
-        "video_intro": "Reviva a emoção de celebrar uma etapa tão importante ao lado de quem faz parte dessa caminhada.",
-        "video_url": "https:\/\/gruposeligue.com\/wp-content\/uploads\/2026\/01\/FORMATURAS-2025.mp4",
-        "video_poster": "assets\/home\/turma.jpg",
-        "video_caption": "Formaturas Se Ligue • Um momento para guardar",
-        "impact_eyebrow": "CELEBRAR TAMBÉM É TRANSFORMAR",
-        "impact_title": "Grandes momentos começam com oportunidades.",
-        "impact_text": "O Grupo Se Ligue faz parte da história de milhares de alunos de Ferraz de Vasconcelos. Cada formatura reúne conquistas, encontros e a alegria de viver esse momento com a família.",
-        "impact_number": "7 mil",
-        "impact_label": "alunos formados, aproximadamente",
-        "impact_image": "assets\/home\/turma.jpg",
-        "impact_alt": "Alunos celebrando juntos a formatura",
-        "impact_button": "Inscreva o aluno",
-        "impact_href": "inscricao",
-        "values_eyebrow": "O QUE NOS MOVE",
-        "values_title": "Uma celebração que faz sentido.",
-        "values": [
-            {
-                "number": "01",
-                "title": "Valorizar cada conquista",
-                "text": "Reconhecer a caminhada de cada aluno e a importância de concluir mais uma etapa."
-            },
-            {
-                "number": "02",
-                "title": "Reunir quem faz parte",
-                "text": "Um momento de encontro entre estudantes, famílias e a comunidade."
-            },
-            {
-                "number": "03",
-                "title": "Guardar boas memórias",
-                "text": "Registros e lembranças para reviver a emoção desse dia."
-            }
-        ],
-        "gallery_eyebrow": "HISTÓRIAS QUE FICAM",
-        "gallery_title": "Melhores momentos",
-        "gallery_intro": "Sorrisos, abraços e conquistas que fazem parte da nossa história.",
-        "gallery": [
-            {
-                "src": "assets\/home\/momento-1.jpg",
-                "alt": "Formanda de beca ao lado de uma acompanhante",
-                "caption": "Uma conquista compartilhada"
-            },
-            {
-                "src": "assets\/home\/momento-2.jpg",
-                "alt": "Formanda de beca com uma acompanhante durante a cerimônia",
-                "caption": "Memórias de um dia especial"
-            },
-            {
-                "src": "assets\/home\/momento-3.jpg",
-                "alt": "Abraço durante uma cerimônia de formatura",
-                "caption": "Encontros que marcam"
-            },
-            {
-                "src": "assets\/home\/momento-4.jpg",
-                "alt": "Momento de celebração na formatura",
-                "caption": "Memórias para guardar"
-            }
-        ],
-        "cta_eyebrow": "SUA PRÓXIMA CONQUISTA",
-        "cta_title": "A formatura começa aqui.",
-        "cta_text": "Faça a inscrição do aluno e acompanhe as orientações da organização para a sua formatura.",
-        "cta_button": "Acessar formaturas",
-        "cta_href": "inscricao",
-        "contact_title": "Vamos conversar?",
-        "contact_text": "Acompanhe as informações do grupo e encontre o caminho para a sua formatura.",
-        "contact_button": "Ver informações da formatura",
-        "contact_href": "inscricao",
-        "whatsapp": "",
-        "email": "",
-        "instagram": "",
-        "facebook": "",
-        "location": "Ferraz de Vasconcelos • SP",
-        "footer_text": "Grupo Se Ligue. Todos os direitos reservados.",
-        "privacy_label": "Política de privacidade",
-        "privacy_href": "",
-        "seo_title": "Grupo Se Ligue | Conquistas que transformam histórias",
-        "seo_description": "Conheça o Grupo Se Ligue, veja os momentos das formaturas e acesse a área de inscrições, autorizações e fotos.",
-        "site_url": "",
-        "share_image": "assets\/home\/turma.jpg",
-        "section_order": [
-            "video",
-            "impact",
-            "values",
-            "gallery",
-            "cta"
-        ],
-        "sections": {
-            "video": true,
-            "impact": true,
-            "values": true,
-            "gallery": true,
-            "cta": true,
-            "contact": true
-        }
-    },
-    "content": {
-        "formatura": {
-            "eyebrow": "UM PROJETO DO GRUPO SE LIGUE",
-            "overview_title": "Celebrar também é reconhecer uma caminhada",
-            "overview": "As formaturas do Se Ligue reúnem estudantes, famílias e a comunidade para valorizar a conclusão de uma etapa. Aqui você encontra os caminhos para se cadastrar, enviar a autorização, conhecer os pacotes de fotos e acompanhar as orientações.",
-            "steps_title": "Cada etapa tem seu momento",
-            "steps": [
-                {
-                    "title": "Inscreva o aluno",
-                    "body": "Informe os dados do aluno, do responsável, da escola e da turma."
-                },
-                {
-                    "title": "Envie a autorização",
-                    "body": "O responsável confere as condições e registra a autorização de participação."
-                },
-                {
-                    "title": "Acompanhe as orientações",
-                    "body": "Consulte os comunicados e, se desejar, conheça a contratação de fotos."
-                }
-            ],
-            "faq_title": "Antes de começar",
-            "faq": [
-                {
-                    "question": "Inscrição, autorização e fotos são a mesma coisa?",
-                    "answer": "Não. São etapas distintas. O cadastro não substitui a autorização do responsável nem contrata automaticamente um pacote de fotos."
-                },
-                {
-                    "question": "Como acompanhar a formatura?",
-                    "answer": "Use o portal da família e os canais informados pela organização. As orientações podem variar conforme a escola, a turma e a temporada."
-                }
-            ],
-            "form_title": "Preencha os dados",
-            "form_intro": "Confira as informações antes de enviar.",
-            "button": "Ir para o formulário",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
-        },
-        "inscricao": {
-            "eyebrow": "SUA FORMATURA COMEÇA AQUI",
-            "overview_title": "O primeiro passo para viver essa conquista",
-            "overview": "Este cadastro reúne as informações do aluno para a organização da formatura. Selecione a escola e a turma corretas e informe um WhatsApp que você acompanha. Inscrição, autorização do responsável e contratação de fotos são etapas diferentes.",
-            "steps_title": "Como funciona",
-            "steps": [
-                {
-                    "title": "Encontre a turma",
-                    "body": "Escolha a escola e a turma em que o aluno está matriculado."
-                },
-                {
-                    "title": "Confira os dados",
-                    "body": "Preencha o nome completo e um contato atualizado. Evite apelidos para facilitar a identificação."
-                },
-                {
-                    "title": "Acompanhe as próximas etapas",
-                    "body": "Após o envio, confira a confirmação e as orientações da equipe. A autorização do responsável tem uma página própria."
-                }
-            ],
-            "faq_title": "Dúvidas frequentes",
-            "faq": [
-                {
-                    "question": "A inscrição já autoriza a participação?",
-                    "answer": "Não. O cadastro do aluno e a autorização do responsável são etapas distintas. Consulte a página de autorização."
-                },
-                {
-                    "question": "Minha escola ou turma não aparece. O que faço?",
-                    "answer": "Entre em contato com a organização. Não selecione outra escola ou turma para conseguir concluir."
-                },
-                {
-                    "question": "Como corrijo um dado que já enviei?",
-                    "answer": "Procure a equipe e informe o nome do aluno, escola e turma. Evite uma nova inscrição para não duplicar o cadastro."
-                }
-            ],
-            "form_title": "Inscreva o aluno",
-            "form_intro": "Tenha o nome completo, a escola, a turma, o WhatsApp e o e-mail de contato em mãos. Os campos opcionais estão identificados.",
-            "button": "Fazer minha inscrição",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "Sua inscrição foi enviada. Confira se o responsável já realizou a autorização e acompanhe os comunicados da equipe. O cadastro não contrata fotos nem compra convites extras."
-        },
-        "autorizacao": {
-            "eyebrow": "INFORMAÇÃO PARA OS RESPONSÁVEIS",
-            "overview_title": "Uma participação informada, com cada etapa clara",
-            "overview": "Esta página registra a declaração do responsável sobre a participação do aluno na formatura. Antes de confirmar, encontre o aluno na turma correta, leia as condições e confira os dados do responsável.",
-            "steps_title": "Como funciona",
-            "steps": [
-                {
-                    "title": "Localize o aluno",
-                    "body": "Selecione a escola, a turma e o nome do aluno nos resultados da busca."
-                },
-                {
-                    "title": "Leia e confira",
-                    "body": "Informe os dados do responsável e leia os termos da participação."
-                },
-                {
-                    "title": "Registre sua declaração",
-                    "body": "Digite seu nome completo na assinatura e confirme as declarações solicitadas."
-                }
-            ],
-            "faq_title": "Dúvidas frequentes",
-            "faq": [
-                {
-                    "question": "A autorização contrata o pacote de fotos?",
-                    "answer": "Não. A contratação de fotos é feita em uma página separada, com escolha do pacote e aceite das condições."
-                },
-                {
-                    "question": "Preciso permitir a divulgação de imagem?",
-                    "answer": "A autorização de divulgação é opcional e separada da participação. Quando disponível, leia os canais e as condições no documento específico antes de marcar a opção."
-                },
-                {
-                    "question": "A assinatura digitada verifica minha identidade?",
-                    "answer": "O sistema registra o nome digitado e as condições aceitas. Isso não substitui uma verificação de identidade ou de responsabilidade legal pela organização."
-                }
-            ],
-            "form_title": "Autorize a participação",
-            "form_intro": "Tenha os dados do responsável, CPF e WhatsApp em mãos. Leia as condições apresentadas antes de digitar seu nome na assinatura.",
-            "button": "Preencher autorização",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "A declaração foi enviada. Guarde a confirmação e acompanhe as orientações da organização sobre a participação. Caso identifique algum erro, fale com a equipe."
-        },
-        "contratacao": {
-            "eyebrow": "MEMÓRIAS QUE FICAM",
-            "overview_title": "Conheça as opções antes de escolher",
-            "overview": "Compare os pacotes disponíveis para esta temporada e escolha o que faz sentido para sua família. Os itens e valores exibidos vêm dos pacotes cadastrados pela organização. Confira as condições de pagamento e entrega antes de concluir.",
-            "steps_title": "Como funciona",
-            "steps": [
-                {
-                    "title": "Compare os pacotes",
-                    "body": "Leia os itens, o valor total e a entrada informada em cada opção disponível."
-                },
-                {
-                    "title": "Vincule ao aluno",
-                    "body": "Encontre o aluno na escola e turma corretas e preencha os dados do responsável."
-                },
-                {
-                    "title": "Confira as condições",
-                    "body": "Escolha o pacote e confirme a contratação após ler as condições. Siga as orientações de pagamento da equipe."
-                }
-            ],
-            "faq_title": "Dúvidas frequentes",
-            "faq": [
-                {
-                    "question": "O envio confirma o pagamento?",
-                    "answer": "Não. O formulário registra a contratação. A equipe precisa conferir o recebimento para atualizar a situação financeira."
-                },
-                {
-                    "question": "Quando receberei as fotos?",
-                    "answer": "Consulte os prazos e a forma de entrega nas condições da contratação. Se não estiverem definidos, esclareça com a equipe antes de confirmar."
-                },
-                {
-                    "question": "Posso alterar o pacote depois do envio?",
-                    "answer": "Procure a equipe para verificar as condições aplicáveis. Não envie uma segunda contratação para tentar substituir a primeira."
-                }
-            ],
-            "form_title": "Registre sua contratação",
-            "form_intro": "Localize o aluno, informe os dados do responsável e selecione um pacote. Leia os termos da contratação antes de confirmar.",
-            "button": "Escolher meu pacote",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "Sua contratação foi registrada. Siga as condições e as orientações de pagamento apresentadas pela equipe. O envio do formulário, por si só, não comprova pagamento nem entrega das fotos."
-        },
-        "convidados-publico": {
-            "eyebrow": "QUEM VAI CELEBRAR COM VOCÊ",
-            "overview_title": "Organize os nomes dos convidados do aluno",
-            "overview": "Cadastre os convidados vinculados ao aluno, com nome completo, WhatsApp e e-mail. Você pode informar mais de uma pessoa no mesmo envio, respeitando o limite configurado. Este cadastro organiza os nomes; não emite ingresso nem confirma pagamento.",
-            "steps_title": "Como funciona",
-            "steps": [
-                {
-                    "title": "Selecione o aluno",
-                    "body": "Escolha a escola, a turma e o aluno ao qual os convidados serão vinculados."
-                },
-                {
-                    "title": "Adicione os nomes",
-                    "body": "Informe o nome completo, o WhatsApp e o e-mail de cada convidado. Confira os dados antes de enviar."
-                },
-                {
-                    "title": "Confira os convites",
-                    "body": "Se precisar adquirir convites extras, consulte a página de cerimônias e convites. O cadastro de nomes é um processo separado."
-                }
-            ],
-            "faq_title": "Dúvidas frequentes",
-            "faq": [
-                {
-                    "question": "Cadastrar o nome garante a entrada?",
-                    "answer": "Não. O cadastro de convidados não substitui o convite ou ingresso exigido pela organização. Confira as regras da sua cerimônia."
-                },
-                {
-                    "question": "Posso cadastrar várias pessoas de uma vez?",
-                    "answer": "Sim. Use o botão para adicionar outro convidado e observe o limite indicado no formulário."
-                },
-                {
-                    "question": "Como corrijo ou retiro um nome?",
-                    "answer": "Entre em contato com a equipe e informe o aluno, a escola e o convidado a corrigir. Evite reenviar a mesma pessoa."
-                }
-            ],
-            "form_title": "Informe os convidados",
-            "form_intro": "Selecione o aluno e preencha os dados de cada pessoa. Use “Outro convidado” para acrescentar mais nomes no mesmo envio.",
-            "button": "Cadastrar convidados",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "Os nomes foram enviados e vinculados ao aluno. Confira separadamente os convites necessários para a entrada; este envio não representa compra ou emissão de ingresso."
-        },
-        "convites": {
-            "eyebrow": "CELEBRE ESSA CONQUISTA EM FAMÍLIA",
-            "overview_title": "Escolha a cerimônia e confira os detalhes",
-            "overview": "Consulte o evento da escola e da turma do aluno. Cada cerimônia tem data, local, valor, disponibilidade e limite próprios. A solicitação cria uma reserva com prazo; a equipe confirma o pagamento antes de liberar os ingressos extras.",
-            "steps_title": "Como funciona",
-            "steps": [
-                {
-                    "title": "Confira sua cerimônia",
-                    "body": "Verifique data, horário, local, valor e disponibilidade no evento da turma."
-                },
-                {
-                    "title": "Solicite os extras",
-                    "body": "Localize o aluno e informe a quantidade. Será necessário conferir um telefone já cadastrado."
-                },
-                {
-                    "title": "Acompanhe o pedido",
-                    "body": "Guarde o link de acompanhamento e siga as instruções dentro do prazo da reserva. Após a confirmação do pagamento, acesse os ingressos disponíveis."
-                }
-            ],
-            "faq_title": "Dúvidas frequentes",
-            "faq": [
-                {
-                    "question": "A reserva já é um ingresso?",
-                    "answer": "Não. A reserva tem prazo e depende da confirmação do pagamento pela equipe. Acompanhe a situação pelo link do pedido."
-                },
-                {
-                    "question": "O que acontece quando a reserva vence?",
-                    "answer": "Os convites deixam de ocupar vagas. Se você já pagou, fale com a equipe antes de fazer um novo pedido."
-                },
-                {
-                    "question": "Os convites extras incluem as cortesias?",
-                    "answer": "Esta página controla os convites extras da cerimônia. Cortesias e convidados cadastrados têm controle próprio; confirme suas condições com a organização."
-                },
-                {
-                    "question": "Como acesso o QR Code?",
-                    "answer": "Após a confirmação do pagamento, abra o acompanhamento e use a opção de ingressos, quando disponível. Cada QR Code admite uma única entrada."
-                }
-            ],
-            "form_title": "Cerimônias e convites extras",
-            "form_intro": "Confira abaixo os dados atualizados de cada cerimônia. Selecione o evento correto para começar sua solicitação.",
-            "button": "Ver cerimônias e convites",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
-        },
-        "ingressos": {
-            "eyebrow": "TUDO PRONTO PARA A ENTRADA",
-            "overview_title": "Tenha seu ingresso em mãos no dia da formatura",
-            "overview": "Aqui você consulta os três convites gratuitos liberados após a autorização e o vínculo com a cerimônia, ou os ingressos extras pagos. Cada QR Code corresponde a uma entrada. Proteja o código e o link de acompanhamento: quem os recebe pode acessar o ingresso.",
-            "steps_title": "Como funciona",
-            "steps": [
-                {
-                    "title": "Localize o acesso",
-                    "body": "Use o link protegido dos três gratuitos, o acompanhamento do pedido pago ou o código individual."
-                },
-                {
-                    "title": "Confira os ingressos",
-                    "body": "Verifique a cerimônia e a situação apresentada antes de ir ao evento."
-                },
-                {
-                    "title": "Apresente na entrada",
-                    "body": "Apresente um QR Code válido por entrada. Um código já utilizado não permite uma nova entrada."
-                }
-            ],
-            "faq_title": "Dúvidas frequentes",
-            "faq": [
-                {
-                    "question": "Paguei e o ingresso não aparece. O que faço?",
-                    "answer": "Confira a situação no acompanhamento. Se o pagamento ainda não foi confirmado ou houver divergência, fale com a equipe."
-                },
-                {
-                    "question": "Posso usar o mesmo QR Code duas vezes?",
-                    "answer": "Não. Cada ingresso permite uma entrada; após o check-in, uma nova leitura não libera outro acesso."
-                },
-                {
-                    "question": "Perdi o link de acompanhamento. Como recupero?",
-                    "answer": "Procure a organização e informe os dados necessários para localizar o pedido. Não compartilhe documentos ou informações além do solicitado pelo canal oficial."
-                }
-            ],
-            "form_title": "Encontre seu ingresso",
-            "form_intro": "Cole o código individual, o link protegido dos convites gratuitos ou o acompanhamento do pedido de extras.",
-            "button": "Consultar meus ingressos",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
-        },
-        "familia": {
-            "eyebrow": "VAMOS ORGANIZAR ESSE MOMENTO",
-            "overview_title": "Tudo começa com uma boa orientação",
-            "overview": "Confira as informações desta página antes de preencher o formulário. Se precisar corrigir um envio anterior, procure a equipe para evitar cadastros repetidos.",
-            "steps_title": "Como funciona",
-            "steps": [],
-            "faq_title": "Dúvidas frequentes",
-            "faq": [],
-            "form_title": "Preencha os dados",
-            "form_intro": "Confira as informações antes de enviar.",
-            "button": "Ir para o formulário",
-            "image": "",
-            "image_alt": "",
-            "whatsapp": "",
-            "next_title": "E agora?",
-            "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
-        }
-    },
-    "fejef": {
-        "year": 2026,
-        "title": "FEJEF · Encontros que abrem caminhos.",
-        "intro": "Conheça possibilidades de formação, descubra profissões e aproxime-se de instituições de ensino e do mercado de trabalho.",
-        "about": "A Feira do Estudante e do Jovem Empreendedor de Ferraz de Vasconcelos reúne educação, orientação e oportunidades para quem está construindo seu próximo passo.",
-        "date_label": "Informações da próxima edição em breve.",
-        "location": "Ferraz de Vasconcelos · SP",
-        "volunteers_open": false,
-        "visitors_open": false,
-        "areas": [
-            "Recepção e acolhimento",
-            "Apoio aos estandes",
-            "Apoio às palestras",
-            "Comunicação e registros",
-            "Organização e logística"
-        ],
-        "sizes": [
-            "PP",
-            "P",
-            "M",
-            "G",
-            "GG",
-            "XGG"
-        ],
-        "schools": [],
-        "partners": [],
-        "controller": "",
-        "privacy_email": "",
-        "retention": "",
-        "privacy_extra": "",
-        "volunteer_group_url": "",
-        "popups": {
-            "visitor": {
-                "title": "Sua inscrição na FEJEF foi recebida!",
-                "message": "Que bom ter você com a gente. Acompanhe as informações da feira e prepare-se para conhecer novas possibilidades.",
-                "next_title": "E agora?",
-                "next_body": "Confira a programação e as orientações da organização antes da visita.",
-                "button": "Concluir",
-                "show_group": false,
-                "group_button": ""
-            },
-            "volunteer": {
-                "title": "Recebemos sua candidatura!",
-                "message": "Obrigado por querer fazer parte da FEJEF. A equipe vai orientar os próximos passos do voluntariado.",
-                "next_title": "Fique por perto",
-                "next_body": "A candidatura depende de confirmação da organização. Se o grupo estiver disponível abaixo, entre para acompanhar as orientações.",
-                "button": "Concluir",
-                "show_group": true,
-                "group_button": "Entrar no grupo dos voluntários"
-            }
-        }
-    },
-    "popups": {
-        "inscricao": {
-            "label": "Inscrição de alunos",
-            "title": "Pronto, recebemos seus dados!",
-            "message": "",
-            "button": "Concluir",
-            "show_group": true,
-            "group_button": "Acessar grupo da turma",
-            "next_title": "E agora?",
-            "next_body": "Sua inscrição foi enviada. Confira se o responsável já realizou a autorização e acompanhe os comunicados da equipe. O cadastro não contrata fotos nem compra convites extras."
-        },
-        "autorizacao": {
-            "label": "Autorização",
-            "title": "Pronto, recebemos seus dados!",
-            "message": "",
-            "button": "Concluir",
-            "show_group": true,
-            "group_button": "Acessar grupo da turma",
-            "next_title": "E agora?",
-            "next_body": "A declaração foi enviada. Guarde a confirmação e acompanhe as orientações da organização sobre a participação. Caso identifique algum erro, fale com a equipe."
-        },
-        "contratacao": {
-            "label": "Contratação de fotos",
-            "title": "Pronto, recebemos seus dados!",
-            "message": "",
-            "button": "Concluir",
-            "show_group": true,
-            "group_button": "Acessar grupo da turma",
-            "next_title": "E agora?",
-            "next_body": "Sua contratação foi registrada. Siga as condições e as orientações de pagamento apresentadas pela equipe. O envio do formulário, por si só, não comprova pagamento nem entrega das fotos."
-        },
-        "convidados-publico": {
-            "label": "Cadastro de convidados",
-            "title": "Pronto, recebemos seus dados!",
-            "message": "",
-            "button": "Concluir",
-            "show_group": true,
-            "group_button": "Acessar grupo da turma",
-            "next_title": "E agora?",
-            "next_body": "Os nomes foram enviados e vinculados ao aluno. Confira separadamente os convites necessários para a entrada; este envio não representa compra ou emissão de ingresso."
-        },
-        "convites": {
-            "label": "Reserva de convites extras",
-            "title": "Pronto, recebemos seus dados!",
-            "message": "",
-            "button": "Concluir",
-            "show_group": true,
-            "group_button": "Acessar grupo da turma",
-            "next_title": "E agora?",
-            "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
-        }
+  "home": {
+    "institutional_eyebrow": "Ferraz de Vasconcelos, SP",
+    "institutional_title": "O futuro muda quando a gente se liga.",
+    "institutional_intro": "Somos um grupo de inclusão social e educacional que conecta jovens, educação e oportunidades em Ferraz de Vasconcelos. Acreditamos no protagonismo de quem quer transformar a própria história e a comunidade.",
+    "institutional_button": "Conheça nossos projetos",
+    "institutional_history_title": "Uma ideia na escola. Uma história pela cidade.",
+    "institutional_history": "O Se Ligue nasceu em 2006, por iniciativa de Renato Ramos, o Renatinho Se Ligue, então com 13 anos. O que começou com a vontade de transformar a realidade da própria escola ganhou a cidade, reunindo estudantes em ações de educação e cidadania.",
+    "institutional_projects_title": "Projetos para cada etapa da sua história.",
+    "institutional_fejef_text": "Uma feira para descobrir cursos, conversar com instituições de ensino, conhecer profissões e ampliar suas possibilidades.",
+    "institutional_graduation_text": "Celebramos a trajetória dos estudantes e reunimos famílias para reconhecer cada conquista. Encontre inscrições, autorizações e informações sobre as fotos.",
+    "institutional_study_title": "Seu próximo passo também pode ser a universidade.",
+    "institutional_study_text": "Conheça nossa página de preparação para vestibulares: pratique questões, organize seus estudos e avance nas trilhas do AprovaQuest, no seu ritmo.",
+    "institutional_contact_text": "Quer acompanhar os projetos, participar das ações ou conversar com a equipe? Se ligue nos nossos canais e fique por perto.",
+    "institutional_instagram": "https://www.instagram.com/_seligue/",
+    "gallery_fejef_version": "1",
+    "brand": "Grupo Se Ligue",
+    "tagline": "Trabalhando por uma Ferraz melhor",
+    "favicon": "assets/home/favicon.png",
+    "logo": "assets/home/logo-2027.png",
+    "logo_alt": "Grupo Se Ligue",
+    "accent": "#a0cf00",
+    "primary": "#0065bf",
+    "nav": [
+      {
+        "label": "O projeto",
+        "href": "#projeto"
+      },
+      {
+        "label": "Melhores momentos",
+        "href": "#momentos"
+      },
+      {
+        "label": "Formaturas",
+        "href": "inscricao"
+      },
+      {
+        "label": "Contato",
+        "href": "#contato"
+      }
+    ],
+    "header_button": "Inscrição do aluno",
+    "header_href": "inscricao",
+    "team_label": "Acesso da equipe",
+    "video_eyebrow": "GRUPO SE LIGUE • FERRAZ DE VASCONCELOS",
+    "video_title": "Uma conquista. Muitas histórias.",
+    "video_intro": "Reviva a emoção de celebrar uma etapa tão importante ao lado de quem faz parte dessa caminhada.",
+    "video_url": "https://gruposeligue.com/wp-content/uploads/2026/01/FORMATURAS-2025.mp4",
+    "video_poster": "assets/home/turma.jpg",
+    "video_caption": "Formaturas Se Ligue • Um momento para guardar",
+    "impact_eyebrow": "CELEBRAR TAMBÉM É TRANSFORMAR",
+    "impact_title": "Grandes momentos começam com oportunidades.",
+    "impact_text": "O Grupo Se Ligue faz parte da história de milhares de alunos de Ferraz de Vasconcelos. Cada formatura reúne conquistas, encontros e a alegria de viver esse momento com a família.",
+    "impact_number": "7 mil",
+    "impact_label": "alunos formados, aproximadamente",
+    "impact_image": "assets/home/turma.jpg",
+    "impact_alt": "Alunos celebrando juntos a formatura",
+    "impact_button": "Inscreva o aluno",
+    "impact_href": "inscricao",
+    "values_eyebrow": "O QUE NOS MOVE",
+    "values_title": "Uma celebração que faz sentido.",
+    "values": [
+      {
+        "number": "01",
+        "title": "Valorizar cada conquista",
+        "text": "Reconhecer a caminhada de cada aluno e a importância de concluir mais uma etapa."
+      },
+      {
+        "number": "02",
+        "title": "Reunir quem faz parte",
+        "text": "Um momento de encontro entre estudantes, famílias e a comunidade."
+      },
+      {
+        "number": "03",
+        "title": "Guardar boas memórias",
+        "text": "Registros e lembranças para reviver a emoção desse dia."
+      }
+    ],
+    "gallery_eyebrow": "",
+    "gallery_title": "Melhores momentos",
+    "gallery_intro": "Sorrisos, abraços e conquistas que fazem parte da nossa história.",
+    "gallery": [
+      {
+        "src": "assets/home/momento-1.jpg",
+        "alt": "Formanda de beca ao lado de uma acompanhante",
+        "caption": "Uma conquista compartilhada"
+      },
+      {
+        "src": "assets/home/momento-2.jpg",
+        "alt": "Formanda de beca com uma acompanhante durante a cerimônia",
+        "caption": "Memórias de um dia especial"
+      },
+      {
+        "src": "assets/home/momento-3.jpg",
+        "alt": "Abraço durante uma cerimônia de formatura",
+        "caption": "Encontros que marcam"
+      },
+      {
+        "src": "assets/home/momento-4.jpg",
+        "alt": "Momento de celebração na formatura",
+        "caption": "Memórias para guardar"
+      }
+    ],
+    "cta_eyebrow": "SUA PRÓXIMA CONQUISTA",
+    "cta_title": "A formatura começa aqui.",
+    "cta_text": "Faça a inscrição do aluno e acompanhe as orientações da organização para a sua formatura.",
+    "cta_button": "Acessar formaturas",
+    "cta_href": "inscricao",
+    "contact_title": "Vamos conversar?",
+    "contact_text": "Acompanhe as informações do grupo e encontre o caminho para a sua formatura.",
+    "contact_button": "Ver informações da formatura",
+    "contact_href": "inscricao",
+    "whatsapp": "",
+    "email": "",
+    "instagram": "",
+    "facebook": "",
+    "location": "Ferraz de Vasconcelos • SP",
+    "footer_text": "Grupo Se Ligue. Todos os direitos reservados.",
+    "privacy_label": "Política de privacidade",
+    "privacy_href": "",
+    "seo_title": "Grupo Se Ligue | Conquistas que transformam histórias",
+    "seo_description": "Conheça o Grupo Se Ligue, veja os momentos das formaturas e acesse a área de inscrições, autorizações e fotos.",
+    "site_url": "",
+    "share_image": "assets/home/turma.jpg",
+    "section_order": [
+      "video",
+      "impact",
+      "values",
+      "gallery",
+      "cta"
+    ],
+    "sections": {
+      "video": true,
+      "impact": true,
+      "values": true,
+      "gallery": true,
+      "cta": true,
+      "contact": true
     }
+  },
+  "content": {
+    "formatura": {
+      "eyebrow": "UM PROJETO DO GRUPO SE LIGUE",
+      "overview_title": "Celebrar também é reconhecer uma caminhada",
+      "overview": "As formaturas do Se Ligue reúnem estudantes, famílias e a comunidade para valorizar a conclusão de uma etapa. Aqui você encontra os caminhos para se cadastrar, enviar a autorização, conhecer os pacotes de fotos e acompanhar as orientações.",
+      "steps_title": "Cada etapa tem seu momento",
+      "steps": [
+        {
+          "title": "Inscreva o aluno",
+          "body": "Informe os dados do aluno, do responsável, da escola e da turma."
+        },
+        {
+          "title": "Envie a autorização",
+          "body": "O responsável confere as condições e registra a autorização de participação."
+        },
+        {
+          "title": "Acompanhe as orientações",
+          "body": "Consulte os comunicados e, se desejar, conheça a contratação de fotos."
+        }
+      ],
+      "faq_title": "Antes de começar",
+      "faq": [
+        {
+          "question": "Inscrição, autorização e fotos são a mesma coisa?",
+          "answer": "Não. São etapas distintas. O cadastro não substitui a autorização do responsável nem contrata automaticamente um pacote de fotos."
+        },
+        {
+          "question": "Como acompanhar a formatura?",
+          "answer": "Use o portal da família e os canais informados pela organização. As orientações podem variar conforme a escola, a turma e a temporada."
+        }
+      ],
+      "form_title": "Preencha os dados",
+      "form_intro": "Confira as informações antes de enviar.",
+      "button": "Ir para o formulário",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
+    },
+    "inscricao": {
+      "eyebrow": "SUA FORMATURA COMEÇA AQUI",
+      "overview_title": "O primeiro passo para viver essa conquista",
+      "overview": "Este cadastro reúne as informações do aluno para a organização da formatura. Selecione a escola e a turma corretas e informe um WhatsApp que você acompanha. Inscrição, autorização do responsável e contratação de fotos são etapas diferentes.",
+      "steps_title": "Como funciona",
+      "steps": [
+        {
+          "title": "Encontre a turma",
+          "body": "Escolha a escola e a turma em que o aluno está matriculado."
+        },
+        {
+          "title": "Confira os dados",
+          "body": "Preencha o nome completo e um contato atualizado. Evite apelidos para facilitar a identificação."
+        },
+        {
+          "title": "Acompanhe as próximas etapas",
+          "body": "Após o envio, confira a confirmação e as orientações da equipe. A autorização do responsável tem uma página própria."
+        }
+      ],
+      "faq_title": "Dúvidas frequentes",
+      "faq": [
+        {
+          "question": "A inscrição já autoriza a participação?",
+          "answer": "Não. O cadastro do aluno e a autorização do responsável são etapas distintas. Consulte a página de autorização."
+        },
+        {
+          "question": "Minha escola ou turma não aparece. O que faço?",
+          "answer": "Entre em contato com a organização. Não selecione outra escola ou turma para conseguir concluir."
+        },
+        {
+          "question": "Como corrijo um dado que já enviei?",
+          "answer": "Procure a equipe e informe o nome do aluno, escola e turma. Evite uma nova inscrição para não duplicar o cadastro."
+        }
+      ],
+      "form_title": "Inscreva o aluno",
+      "form_intro": "Tenha o nome completo, a escola, a turma, o WhatsApp e o e-mail de contato em mãos. Os campos opcionais estão identificados.",
+      "button": "Fazer minha inscrição",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "Sua inscrição foi enviada. Confira se o responsável já realizou a autorização e acompanhe os comunicados da equipe. O cadastro não contrata fotos nem compra convites extras."
+    },
+    "autorizacao": {
+      "eyebrow": "INFORMAÇÃO PARA OS RESPONSÁVEIS",
+      "overview_title": "Uma participação informada, com cada etapa clara",
+      "overview": "Esta página registra a declaração do responsável sobre a participação do aluno na formatura. Antes de confirmar, encontre o aluno na turma correta, leia as condições e confira os dados do responsável.",
+      "steps_title": "Como funciona",
+      "steps": [
+        {
+          "title": "Localize o aluno",
+          "body": "Selecione a escola, a turma e o nome do aluno nos resultados da busca."
+        },
+        {
+          "title": "Leia e confira",
+          "body": "Informe os dados do responsável e leia os termos da participação."
+        },
+        {
+          "title": "Registre sua declaração",
+          "body": "Digite seu nome completo na assinatura e confirme as declarações solicitadas."
+        }
+      ],
+      "faq_title": "Dúvidas frequentes",
+      "faq": [
+        {
+          "question": "A autorização contrata o pacote de fotos?",
+          "answer": "Não. A contratação de fotos é feita em uma página separada, com escolha do pacote e aceite das condições."
+        },
+        {
+          "question": "Preciso permitir a divulgação de imagem?",
+          "answer": "A autorização de divulgação é opcional e separada da participação. Quando disponível, leia os canais e as condições no documento específico antes de marcar a opção."
+        },
+        {
+          "question": "A assinatura digitada verifica minha identidade?",
+          "answer": "O sistema registra o nome digitado e as condições aceitas. Isso não substitui uma verificação de identidade ou de responsabilidade legal pela organização."
+        }
+      ],
+      "form_title": "Autorize a participação",
+      "form_intro": "Tenha os dados do responsável, CPF e WhatsApp em mãos. Leia as condições apresentadas antes de digitar seu nome na assinatura.",
+      "button": "Preencher autorização",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "A declaração foi enviada. Guarde a confirmação e acompanhe as orientações da organização sobre a participação. Caso identifique algum erro, fale com a equipe."
+    },
+    "contratacao": {
+      "eyebrow": "MEMÓRIAS QUE FICAM",
+      "overview_title": "Conheça as opções antes de escolher",
+      "overview": "Compare os pacotes disponíveis para esta temporada e escolha o que faz sentido para sua família. Os itens e valores exibidos vêm dos pacotes cadastrados pela organização. Confira as condições de pagamento e entrega antes de concluir.",
+      "steps_title": "Como funciona",
+      "steps": [
+        {
+          "title": "Compare os pacotes",
+          "body": "Leia os itens, o valor total e a entrada informada em cada opção disponível."
+        },
+        {
+          "title": "Vincule ao aluno",
+          "body": "Encontre o aluno na escola e turma corretas e preencha os dados do responsável."
+        },
+        {
+          "title": "Confira as condições",
+          "body": "Escolha o pacote e confirme a contratação após ler as condições. Siga as orientações de pagamento da equipe."
+        }
+      ],
+      "faq_title": "Dúvidas frequentes",
+      "faq": [
+        {
+          "question": "O envio confirma o pagamento?",
+          "answer": "Não. O formulário registra a contratação. A equipe precisa conferir o recebimento para atualizar a situação financeira."
+        },
+        {
+          "question": "Quando receberei as fotos?",
+          "answer": "Consulte os prazos e a forma de entrega nas condições da contratação. Se não estiverem definidos, esclareça com a equipe antes de confirmar."
+        },
+        {
+          "question": "Posso alterar o pacote depois do envio?",
+          "answer": "Procure a equipe para verificar as condições aplicáveis. Não envie uma segunda contratação para tentar substituir a primeira."
+        }
+      ],
+      "form_title": "Registre sua contratação",
+      "form_intro": "Localize o aluno, informe os dados do responsável e selecione um pacote. Leia os termos da contratação antes de confirmar.",
+      "button": "Escolher meu pacote",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "Sua contratação foi registrada. Siga as condições e as orientações de pagamento apresentadas pela equipe. O envio do formulário, por si só, não comprova pagamento nem entrega das fotos."
+    },
+    "convidados-publico": {
+      "eyebrow": "QUEM VAI CELEBRAR COM VOCÊ",
+      "overview_title": "Organize os nomes dos convidados do aluno",
+      "overview": "Cadastre os convidados vinculados ao aluno, com nome completo, WhatsApp e e-mail. Você pode informar mais de uma pessoa no mesmo envio, respeitando o limite configurado. Este cadastro organiza os nomes; não emite ingresso nem confirma pagamento.",
+      "steps_title": "Como funciona",
+      "steps": [
+        {
+          "title": "Selecione o aluno",
+          "body": "Escolha a escola, a turma e o aluno ao qual os convidados serão vinculados."
+        },
+        {
+          "title": "Adicione os nomes",
+          "body": "Informe o nome completo, o WhatsApp e o e-mail de cada convidado. Confira os dados antes de enviar."
+        },
+        {
+          "title": "Confira os convites",
+          "body": "Se precisar adquirir convites extras, consulte a página de cerimônias e convites. O cadastro de nomes é um processo separado."
+        }
+      ],
+      "faq_title": "Dúvidas frequentes",
+      "faq": [
+        {
+          "question": "Cadastrar o nome garante a entrada?",
+          "answer": "Não. O cadastro de convidados não substitui o convite ou ingresso exigido pela organização. Confira as regras da sua cerimônia."
+        },
+        {
+          "question": "Posso cadastrar várias pessoas de uma vez?",
+          "answer": "Sim. Use o botão para adicionar outro convidado e observe o limite indicado no formulário."
+        },
+        {
+          "question": "Como corrijo ou retiro um nome?",
+          "answer": "Entre em contato com a equipe e informe o aluno, a escola e o convidado a corrigir. Evite reenviar a mesma pessoa."
+        }
+      ],
+      "form_title": "Informe os convidados",
+      "form_intro": "Selecione o aluno e preencha os dados de cada pessoa. Use “Outro convidado” para acrescentar mais nomes no mesmo envio.",
+      "button": "Cadastrar convidados",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "Os nomes foram enviados e vinculados ao aluno. Confira separadamente os convites necessários para a entrada; este envio não representa compra ou emissão de ingresso."
+    },
+    "convites": {
+      "eyebrow": "CELEBRE ESSA CONQUISTA EM FAMÍLIA",
+      "overview_title": "Escolha a cerimônia e confira os detalhes",
+      "overview": "Consulte o evento da escola e da turma do aluno. Cada cerimônia tem data, local, valor, disponibilidade e limite próprios. A solicitação cria uma reserva com prazo; a equipe confirma o pagamento antes de liberar os ingressos extras.",
+      "steps_title": "Como funciona",
+      "steps": [
+        {
+          "title": "Confira sua cerimônia",
+          "body": "Verifique data, horário, local, valor e disponibilidade no evento da turma."
+        },
+        {
+          "title": "Solicite os extras",
+          "body": "Localize o aluno e informe a quantidade. Será necessário conferir um telefone já cadastrado."
+        },
+        {
+          "title": "Acompanhe o pedido",
+          "body": "Guarde o link de acompanhamento e siga as instruções dentro do prazo da reserva. Após a confirmação do pagamento, acesse os ingressos disponíveis."
+        }
+      ],
+      "faq_title": "Dúvidas frequentes",
+      "faq": [
+        {
+          "question": "A reserva já é um ingresso?",
+          "answer": "Não. A reserva tem prazo e depende da confirmação do pagamento pela equipe. Acompanhe a situação pelo link do pedido."
+        },
+        {
+          "question": "O que acontece quando a reserva vence?",
+          "answer": "Os convites deixam de ocupar vagas. Se você já pagou, fale com a equipe antes de fazer um novo pedido."
+        },
+        {
+          "question": "Os convites extras incluem as cortesias?",
+          "answer": "Esta página controla os convites extras da cerimônia. Cortesias e convidados cadastrados têm controle próprio; confirme suas condições com a organização."
+        },
+        {
+          "question": "Como acesso o QR Code?",
+          "answer": "Após a confirmação do pagamento, abra o acompanhamento e use a opção de ingressos, quando disponível. Cada QR Code admite uma única entrada."
+        }
+      ],
+      "form_title": "Cerimônias e convites extras",
+      "form_intro": "Confira abaixo os dados atualizados de cada cerimônia. Selecione o evento correto para começar sua solicitação.",
+      "button": "Ver cerimônias e convites",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
+    },
+    "ingressos": {
+      "eyebrow": "TUDO PRONTO PARA A ENTRADA",
+      "overview_title": "Tenha seu ingresso em mãos no dia da formatura",
+      "overview": "Aqui você consulta os três convites gratuitos liberados após a autorização e o vínculo com a cerimônia, ou os ingressos extras pagos. Cada QR Code corresponde a uma entrada. Proteja o código e o link de acompanhamento: quem os recebe pode acessar o ingresso.",
+      "steps_title": "Como funciona",
+      "steps": [
+        {
+          "title": "Localize o acesso",
+          "body": "Use o link protegido dos três gratuitos, o acompanhamento do pedido pago ou o código individual."
+        },
+        {
+          "title": "Confira os ingressos",
+          "body": "Verifique a cerimônia e a situação apresentada antes de ir ao evento."
+        },
+        {
+          "title": "Apresente na entrada",
+          "body": "Apresente um QR Code válido por entrada. Um código já utilizado não permite uma nova entrada."
+        }
+      ],
+      "faq_title": "Dúvidas frequentes",
+      "faq": [
+        {
+          "question": "Paguei e o ingresso não aparece. O que faço?",
+          "answer": "Confira a situação no acompanhamento. Se o pagamento ainda não foi confirmado ou houver divergência, fale com a equipe."
+        },
+        {
+          "question": "Posso usar o mesmo QR Code duas vezes?",
+          "answer": "Não. Cada ingresso permite uma entrada; após o check-in, uma nova leitura não libera outro acesso."
+        },
+        {
+          "question": "Perdi o link de acompanhamento. Como recupero?",
+          "answer": "Procure a organização e informe os dados necessários para localizar o pedido. Não compartilhe documentos ou informações além do solicitado pelo canal oficial."
+        }
+      ],
+      "form_title": "Encontre seu ingresso",
+      "form_intro": "Cole o código individual, o link protegido dos convites gratuitos ou o acompanhamento do pedido de extras.",
+      "button": "Consultar meus ingressos",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
+    },
+    "familia": {
+      "eyebrow": "VAMOS ORGANIZAR ESSE MOMENTO",
+      "overview_title": "Tudo começa com uma boa orientação",
+      "overview": "Confira as informações desta página antes de preencher o formulário. Se precisar corrigir um envio anterior, procure a equipe para evitar cadastros repetidos.",
+      "steps_title": "Como funciona",
+      "steps": [],
+      "faq_title": "Dúvidas frequentes",
+      "faq": [],
+      "form_title": "Preencha os dados",
+      "form_intro": "Confira as informações antes de enviar.",
+      "button": "Ir para o formulário",
+      "image": "",
+      "image_alt": "",
+      "whatsapp": "",
+      "next_title": "E agora?",
+      "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
+    }
+  },
+  "fejef": {
+    "year": 2026,
+    "title": "FEJEF · Encontros que abrem caminhos.",
+    "intro": "Conheça possibilidades de formação, descubra profissões e aproxime-se de instituições de ensino e do mercado de trabalho.",
+    "about": "A Feira do Estudante e do Jovem Empreendedor de Ferraz de Vasconcelos reúne educação, orientação e oportunidades para quem está construindo seu próximo passo.",
+    "date_label": "Informações da próxima edição em breve.",
+    "location": "Ferraz de Vasconcelos · SP",
+    "volunteers_open": false,
+    "visitors_open": false,
+    "areas": [
+      "Recepção e acolhimento",
+      "Apoio aos estandes",
+      "Apoio às palestras",
+      "Comunicação e registros",
+      "Organização e logística"
+    ],
+    "sizes": [
+      "PP",
+      "P",
+      "M",
+      "G",
+      "GG",
+      "XGG"
+    ],
+    "schools": [],
+    "partners": [],
+    "controller": "",
+    "privacy_email": "",
+    "retention": "",
+    "privacy_extra": "",
+    "volunteer_group_url": "",
+    "popups": {
+      "visitor": {
+        "title": "Sua inscrição na FEJEF foi recebida!",
+        "message": "Que bom ter você com a gente. Acompanhe as informações da feira e prepare-se para conhecer novas possibilidades.",
+        "next_title": "E agora?",
+        "next_body": "Confira a programação e as orientações da organização antes da visita.",
+        "button": "Concluir",
+        "show_group": false,
+        "group_button": ""
+      },
+      "volunteer": {
+        "title": "Recebemos sua candidatura!",
+        "message": "Obrigado por querer fazer parte da FEJEF. A equipe vai orientar os próximos passos do voluntariado.",
+        "next_title": "Fique por perto",
+        "next_body": "A candidatura depende de confirmação da organização. Se o grupo estiver disponível abaixo, entre para acompanhar as orientações.",
+        "button": "Concluir",
+        "show_group": true,
+        "group_button": "Entrar no grupo dos voluntários"
+      }
+    }
+  },
+  "popups": {
+    "inscricao": {
+      "label": "Inscrição de alunos",
+      "title": "Pronto, recebemos seus dados!",
+      "message": "",
+      "button": "Concluir",
+      "show_group": true,
+      "group_button": "Acessar grupo da turma",
+      "next_title": "E agora?",
+      "next_body": "Sua inscrição foi enviada. Confira se o responsável já realizou a autorização e acompanhe os comunicados da equipe. O cadastro não contrata fotos nem compra convites extras."
+    },
+    "autorizacao": {
+      "label": "Autorização",
+      "title": "Pronto, recebemos seus dados!",
+      "message": "",
+      "button": "Concluir",
+      "show_group": true,
+      "group_button": "Acessar grupo da turma",
+      "next_title": "E agora?",
+      "next_body": "A declaração foi enviada. Guarde a confirmação e acompanhe as orientações da organização sobre a participação. Caso identifique algum erro, fale com a equipe."
+    },
+    "contratacao": {
+      "label": "Contratação de fotos",
+      "title": "Pronto, recebemos seus dados!",
+      "message": "",
+      "button": "Concluir",
+      "show_group": true,
+      "group_button": "Acessar grupo da turma",
+      "next_title": "E agora?",
+      "next_body": "Sua contratação foi registrada. Siga as condições e as orientações de pagamento apresentadas pela equipe. O envio do formulário, por si só, não comprova pagamento nem entrega das fotos."
+    },
+    "convidados-publico": {
+      "label": "Cadastro de convidados",
+      "title": "Pronto, recebemos seus dados!",
+      "message": "",
+      "button": "Concluir",
+      "show_group": true,
+      "group_button": "Acessar grupo da turma",
+      "next_title": "E agora?",
+      "next_body": "Os nomes foram enviados e vinculados ao aluno. Confira separadamente os convites necessários para a entrada; este envio não representa compra ou emissão de ingresso."
+    },
+    "convites": {
+      "label": "Reserva de convites extras",
+      "title": "Pronto, recebemos seus dados!",
+      "message": "",
+      "button": "Concluir",
+      "show_group": true,
+      "group_button": "Acessar grupo da turma",
+      "next_title": "E agora?",
+      "next_body": "Guarde a confirmação do envio. A equipe utilizará os contatos informados para orientar os próximos passos."
+    }
+  }
 }

@@ -1,10 +1,9 @@
 import { useDraftValues } from './components/form-draft';
-import { EditablePublic } from './public-layout';
+import { ActionLink, EditablePublic, PublicBreadcrumb, SceneHero, TextLink } from './public-layout';
 import { FejefConfirmation } from './fejef-confirmation';
 import React, { useState } from 'react';
-import { ArrowUpRight, BookOpen, BriefcaseBusiness, Mic, GraduationCap } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Compass, MapPin, Users } from 'lucide-react';
 import { boot, request } from './lib/api';
-import { Button } from './components/ui/button';
 import {
   Field,
   PhoneField,
@@ -16,7 +15,6 @@ import {
 } from './components/shared';
 import { Address, checkAddress } from './components/address';
 import { PublicWizard } from './public-forms';
-import { PublicArt, Doodle } from './public-art';
 const labels = { visitor: 'Visitante', volunteer: 'Voluntário' };
 export function FejefPublic() {
   const c = boot.fejef.config,
@@ -24,136 +22,82 @@ export function FejefPublic() {
     privacy = boot.page === 'privacidade-fejef',
     landing = boot.page === 'fejef';
   return privacy ? (
-    <FejefPrivacy policy={p} />
+    <>
+      <PublicBreadcrumb back="fejef" backLabel="Voltar para FEJEF" current="Privacidade FEJEF" />
+      <SceneHero
+        variant="compact"
+        title="Privacidade FEJEF"
+        label={<><Compass size={17} aria-hidden="true" /> FEJEF</>}
+      />
+      <div className="shell legal-content">
+        <FejefPrivacy policy={p} />
+      </div>
+    </>
   ) : landing ? (
     <EditablePublic>
-      <section className="public-page-hero sl-journey-hero v5-scene-hero v5-scene-project">
-        <div className="v5-scene-media" aria-hidden="true">
-          <img src="assets/fejef/encontros.jpg" alt="" fetchPriority="high" />
-        </div>
-        <div className="v5-scene-shade" aria-hidden="true" />
-        <div className="v5-scene-body">
-          <span className="v5-scene-label">FEJEF · EDUCAÇÃO, ENCONTROS E OPORTUNIDADES</span>
-          <h1>{c.title}</h1>
-          <p>{c.intro}</p>
-          <div className="hero-actions v5-scene-actions">
-            <a className="site-button v5-action-lime" href="fejef-visitante.php">
-              Quero visitar <ArrowUpRight aria-hidden="true" />
-            </a>
-            <a className="site-button v5-action-glass" href="fejef-voluntario.php">
-              Quero ser voluntário
-            </a>
-          </div>
-        </div>
-      </section>
-      <section className="sl-fejef-info" data-public-block="fejef-info">
+      <div className="public-page-hero">
+        <SceneHero
+          title="O futuro começa com um encontro."
+          description={c.intro}
+          image="assets/fejef/galeria-1.jpg"
+          imageAlt="Estudantes explorando os estandes da FEJEF"
+          label="FEJEF • Feira do Estudante"
+        >
+          <ActionLink href="fejef-visitante" kind="lime">Quero visitar</ActionLink>
+          <ActionLink href="fejef-voluntario" kind="glass">Quero ser voluntário</ActionLink>
+        </SceneHero>
+      </div>
+      <div className="shell event-info" data-public-block="fejef-info">
         <div>
-          <span className="site-eyebrow">QUANDO</span>
-          <p>{c.date_label || 'Data a confirmar pela organização'}</p>
+          <CalendarDays aria-hidden="true" />
+          <span><b>Quando</b>{c.date_label || 'Data a confirmar pela organização'}</span>
         </div>
         <div>
-          <span className="site-eyebrow">ONDE</span>
-          <p>{c.location || 'Local a confirmar pela organização'}</p>
+          <MapPin aria-hidden="true" />
+          <span><b>Onde</b>{c.location || 'Local a confirmar pela organização'}</span>
+        </div>
+      </div>
+      <section className="shell section">
+        <div className="section-head"><h2>Faça parte da feira</h2></div>
+        <div className="roles">
+          <a href="fejef-visitante" className="role-card role-0" data-public-block="fejef-choice-0">
+            <div className="role-icon"><Compass size={32} aria-hidden="true" /></div>
+            <div>
+              <h3>Visite a feira</h3>
+              <p>Conheça instituições, cursos e profissões. Descubra novas possibilidades.</p>
+            </div>
+            <span className="circle-arrow"><ArrowUpRight aria-hidden="true" /></span>
+          </a>
+          <a href="fejef-voluntario" className="role-card role-1" data-public-block="fejef-choice-1">
+            <div className="role-icon"><Users size={32} aria-hidden="true" /></div>
+            <div>
+              <h3>Seja voluntário</h3>
+              <p>Escolha uma área para ajudar a fazer a feira acontecer.</p>
+            </div>
+            <span className="circle-arrow"><ArrowUpRight aria-hidden="true" /></span>
+          </a>
         </div>
       </section>
-      <section className="fejef-choices sl-fejef-choices">
-        <article data-public-block="fejef-choice-0">
-          <span className="site-eyebrow">PARA EXPLORAR</span>
-          <h2>Visite a feira</h2>
+      <section className="shell section graduation-info" data-public-block="public-overview">
+        <div>
+          <h2>Conheça a FEJEF</h2>
+          <p>{c.about}</p>
           <p>
-            Faça sua inscrição e acompanhe as orientações. Você escolhe se deseja receber contatos
-            das instituições parceiras.
+            <TextLink href="privacidade-fejef">Como cuidamos dos seus dados na FEJEF</TextLink>
           </p>
-          <p className="sl-journey-prepare">
-            Tenha seu contato, endereço e escola em mãos. Compartilhar seus dados com parceiros é
-            uma escolha sua.
-          </p>
-          <Button asChild>
-            <a href="fejef-visitante.php">
-              Inscrição de visitante <ArrowUpRight />
-            </a>
-          </Button>
-        </article>
-        <article data-public-block="fejef-choice-1">
-          <span className="site-eyebrow">PARA FAZER ACONTECER</span>
-          <h2>Seja voluntário</h2>
-          <p>
-            Escolha uma área para ajudar na feira e informe seu tamanho de camiseta. A equipe
-            entrará em contato com as orientações.
-          </p>
-          <p className="sl-journey-prepare">
-            Além do cadastro, escolha a área de atuação e o tamanho da camiseta. A equipe confirmará
-            sua participação.
-          </p>
-          <Button asChild>
-            <a href="fejef-voluntario.php">
-              Candidatura de voluntário <ArrowUpRight />
-            </a>
-          </Button>
-        </article>
+        </div>
+        <img src="assets/fejef/encontros.jpg" alt="Estudantes visitando a feira" loading="lazy" />
       </section>
-      <details className="sl-journey-details" data-public-block="public-overview">
-        <summary>Conheça a feira e as oportunidades</summary>
-        <h2>Sobre a FEJEF</h2>
-        <p>{c.about}</p>
-        <section className="public-steps space-y-6">
-          <h2>O que você pode descobrir por aqui</h2>
-          <div className="fejef-opportunities">
-            {[
-              {
-                Icon: BookOpen,
-                title: 'Formação e bolsas',
-                body: 'Explore cursos e conheça possibilidades de bolsas com instituições de ensino.',
-              },
-              {
-                Icon: Mic,
-                title: 'Ideias que inspiram',
-                body: 'Palestras e conversas para ampliar suas perspectivas sobre o futuro.',
-              },
-              {
-                Icon: BriefcaseBusiness,
-                title: 'Profissões e mercado',
-                body: 'Aproxime-se de empresas, empreendedores e novos caminhos profissionais.',
-              },
-              {
-                Icon: GraduationCap,
-                title: 'Instituições de ensino',
-                body: 'Converse sobre faculdades, cursos profissionalizantes e escolas de idiomas.',
-              },
-            ].map(({ Icon, title, body }, i) => (
-              <article
-                data-public-block={'fejef-opportunity-' + i}
-                className="public-step"
-                key={title}
-              >
-                <Icon className="mb-5 h-8 w-8 text-sky-700" aria-hidden />
-                <h3>{title}</h3>
-                <p className="mt-3 text-sm text-muted-foreground">{body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-        <section className="fejef-photo">
-          <img
-            src="assets/fejef/encontros.jpg"
-            loading="lazy"
-            alt="Encontros e atividades em uma edição anterior da FEJEF"
-          />
-          <div>
-            <span className="site-eyebrow">HISTÓRIAS QUE SE ENCONTRAM</span>
-            <h2>Venha descobrir o seu próximo passo.</h2>
-            <p>
-              A programação e as oportunidades de cada edição serão informadas pela organização. A
-              inscrição de voluntário é uma candidatura e depende de confirmação da equipe.
-            </p>
-          </div>
-        </section>
-      </details>
-      <p className="text-center text-sm">
-        <a className="underline" href="privacidade-fejef.php">
-          Como cuidamos dos seus dados na FEJEF
-        </a>
-      </p>
+      <section className="shell section">
+        <div className="section-head"><h2>Encontros que abrem caminhos</h2></div>
+        <div className="gallery-grid" data-gallery-count="5">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <figure key={n} className={'gallery-photo g' + (n - 1)}>
+              <img src={'assets/fejef/galeria-' + n + '.jpg'} alt="Participantes da FEJEF" loading="lazy" />
+            </figure>
+          ))}
+        </div>
+      </section>
     </EditablePublic>
   ) : (
     <FejefForm />
@@ -192,9 +136,9 @@ export function FejefPrivacy({ policy: p = boot.fejef.policy }: any) {
         número, bairro, camiseta, área de atuação e dados do responsável não fazem parte dessa
         exportação. Não autorizamos venda ou repasse para outras finalidades.
       </p>
-      {p.partners.length ? (
+      {(p.partners || []).length ? (
         <ul className="list-disc space-y-2 pl-6">
-          {p.partners.map((n: string) => (
+          {(p.partners || []).map((n: string) => (
             <li key={n}>{n}</li>
           ))}
         </ul>
@@ -282,7 +226,7 @@ export function FejefForm() {
               onChange={(e: any) => setSchoolChoice(e.target.value)}
             >
               <option value="">Selecione sua escola</option>
-              {state.data.schools.map((n: string) => (
+              {(state.data.schools || []).map((n: string) => (
                 <option key={n} value={n}>
                   {n}
                 </option>
@@ -310,13 +254,13 @@ export function FejefForm() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <SelectField label="Área de atuação desejada" name="area" required>
                   <option value="">Selecione</option>
-                  {c.areas.map((n: string) => (
+                  {(c.areas || []).map((n: string) => (
                     <option key={n}>{n}</option>
                   ))}
                 </SelectField>
                 <SelectField label="Tamanho da camiseta" name="shirt" required>
                   <option value="">Selecione</option>
-                  {c.sizes.map((n: string) => (
+                  {(c.sizes || []).map((n: string) => (
                     <option key={n}>{n}</option>
                   ))}
                 </SelectField>
@@ -358,10 +302,10 @@ export function FejefForm() {
                 Instagram, e-mail informado, escola e cidade serão disponibilizados para contato
                 sobre cursos, bolsas e formação.
               </p>
-              {c.partners.length ? (
+              {(c.partners || []).length ? (
                 <>
                   <ul className="list-disc space-y-2 pl-5 text-sm">
-                    {c.partners.map((n: string) => (
+                    {(c.partners || []).map((n: string) => (
                       <li key={n}>{n}</li>
                     ))}
                   </ul>
@@ -388,43 +332,21 @@ export function FejefForm() {
   ];
   return (
     <>
-      <EditablePublic extras={false}>
-        <section className="public-page-hero native-reveal">
-          <div className="space-y-5">
-            <p className="site-eyebrow">FEJEF · {c.year}</p>
-            <h1>
-              {volunteer
-                ? 'Faça parte de quem faz acontecer.'
-                : 'Seu próximo caminho pode começar aqui.'}
-            </h1>
-            <p>
-              {volunteer
-                ? 'Inscreva-se para ajudar na feira. Conte um pouco sobre você e como gostaria de participar.'
-                : 'Cadastre sua visita à feira e descubra novas possibilidades de formação.'}
-            </p>
-            <Button asChild>
-              <a href="#formulario">
-                {volunteer ? 'Quero ser voluntário' : 'Quero visitar a feira'}
-              </a>
-            </Button>
-            <a className="site-text-link ml-4" href="fejef.php">
-              Conhecer a FEJEF
-            </a>
-          </div>
-          <div className="public-page-art">
-            <PublicArt kind={volunteer ? 'familia' : 'celebrate'} />
-            <Doodle />
-          </div>
-        </section>
-      </EditablePublic>
-      <section id="formulario" className="public-form space-y-5">
-        <h2>{volunteer ? 'Candidatura de voluntário' : 'Inscrição de visitante'}</h2>
-        <p className="text-sm">
-          Edição {c.year} · E-mail opcional. Endereço completo obrigatório; o CEP é opcional.
-        </p>
-        <a className="site-text-link" href="privacidade-fejef.php" target="_blank" rel="noopener">
-          Conheça a política de privacidade da FEJEF ↗
-        </a>
+      <PublicBreadcrumb
+        back="fejef"
+        backLabel="Voltar para FEJEF"
+        current={volunteer ? 'Inscrição de voluntário' : 'Inscrição de visitante'}
+      />
+      <SceneHero
+        variant="compact"
+        title={volunteer ? 'Inscrição de voluntário' : 'Inscrição de visitante'}
+        description={c.intro}
+        image="assets/fejef/galeria-4.jpg"
+        label={<><Compass size={17} aria-hidden="true" /> FEJEF</>}
+      />
+      <section className="shell v2-form-layout">
+        <div className="journey-main">
+          <section id="formulario" className="public-form">
         {open ? (
           <PublicWizard
             key={generation}
@@ -457,8 +379,38 @@ export function FejefForm() {
             As inscrições desta modalidade estão fechadas no momento. {c.date_label}
           </p>
         )}
+          </section>
+        </div>
+        <aside className="v2-form-help" aria-label="Como funciona">
+          <div className="prepare">
+            <b>Antes de começar</b>
+            <p>
+              Edição {c.year} · E-mail opcional. Endereço completo obrigatório; o CEP é opcional.
+            </p>
+            <p>
+              <a className="text-link" href="privacidade-fejef" target="_blank" rel="noopener">
+                Conheça a política de privacidade da FEJEF
+              </a>
+            </p>
+          </div>
+          <div className="journey-guide">
+            <h2>Como funciona</h2>
+            {steps.map((step: any, i: number) => (
+              <div key={i}>
+                <span>{i + 1}</span>
+                <div><b>{step.title}</b></div>
+              </div>
+            ))}
+          </div>
+          <div className="v2-help-foot">
+            <p>
+              Precisa de ajuda?
+              <br />
+              <TextLink href="fejef">Volte para as informações do projeto</TextLink>
+            </p>
+          </div>
+        </aside>
       </section>
-      <EditablePublic>{null}</EditablePublic>
       {done && <FejefConfirmation result={done} kind={kind} onClose={() => setDone(null)} />}
     </>
   );

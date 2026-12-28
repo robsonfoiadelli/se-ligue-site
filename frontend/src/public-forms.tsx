@@ -2,6 +2,7 @@ import { DraftValues, DraftNotice, useFormDraft } from './components/form-draft'
 import { StudentPhoneField } from './components/student-phone';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from './components/ui/button';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Input } from './components/ui/input';
 import { Textarea } from './components/ui/textarea';
 import {
@@ -57,95 +58,97 @@ export function PublicWizard({
   };
   return (
     <DraftValues value={draftValues}>
-      <form
-        ref={form}
-        key={generation}
-        className="public-wizard space-y-6"
-        noValidate
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (busy) return;
-          if (index < steps.length - 1) {
-            if (valid(index)) show(index + 1);
-            return;
-          }
-          for (let i = 0; i < steps.length; i++) if (!valid(i)) return;
-          const saved = await onSubmit(new FormData(e.currentTarget));
-          if (saved === true) draft.clear();
-        }}
-      >
-        {draftKey && (
-          <DraftNotice
-            draft={draft}
-            onRestore={(v: any) => {
-              setDraftValues(v);
-              onRestore?.(v);
-              setGeneration((n) => n + 1);
-              setIndex(0);
-            }}
-          />
-        )}
-        <div className="public-wizard-progress space-y-3 rounded-xl border bg-sky-50 p-4">
-          <p className="text-sm font-semibold" role="status">
-            Etapa {index + 1} de {steps.length} · {steps[index].title}
-          </p>
-          <progress className="h-2 w-full" max={steps.length} value={index + 1} />
-          <ol className="flex flex-wrap gap-2">
+      <div className="wizard">
+        <form
+          ref={form}
+          key={generation}
+          className="public-wizard"
+          noValidate
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (busy) return;
+            if (index < steps.length - 1) {
+              if (valid(index)) show(index + 1);
+              return;
+            }
+            for (let i = 0; i < steps.length; i++) if (!valid(i)) return;
+            const saved = await onSubmit(new FormData(e.currentTarget));
+            if (saved === true) draft.clear();
+          }}
+        >
+          {draftKey && (
+            <DraftNotice
+              draft={draft}
+              onRestore={(v: any) => {
+                setDraftValues(v);
+                onRestore?.(v);
+                setGeneration((n) => n + 1);
+                setIndex(0);
+              }}
+            />
+          )}
+          <div className="wizard-progress public-wizard-progress">
+            <span role="status">
+              Etapa {index + 1} de {steps.length}
+            </span>
+            <b>{Math.round(((index + 1) / steps.length) * 100)}%</b>
+          </div>
+          <div className="progress-track" aria-hidden="true">
+            <div style={{ width: ((index + 1) / steps.length) * 100 + '%' }} />
+          </div>
+          <ol className="wizard-steps">
             {steps.map((s, i) => (
-              <li key={i}>
+              <li key={i} className={i === index ? 'current' : i < index ? 'complete' : ''}>
                 <button
                   aria-label={`${i + 1}. ${s.title}`}
                   data-step={i + 1}
-                  className="min-h-11 rounded-full border bg-white px-3 py-1.5 text-xs"
                   type="button"
                   aria-current={i === index ? 'step' : undefined}
                   disabled={busy || i > index}
                   onClick={() => show(i)}
                 >
-                  {i + 1}. {s.title}
+                  {i < index ? <Check size={14} aria-hidden="true" /> : i + 1}
+                  <span>{s.title}</span>
                 </button>
               </li>
             ))}
           </ol>
-        </div>
-        {steps.map((s, i) => (
-          <section
-            tabIndex={-1}
-            ref={(n) => {
-              panels.current[i] = n;
-            }}
-            key={i}
-            hidden={i !== index}
-            inert={i !== index}
-            className="space-y-4"
-          >
-            {s.body}
-          </section>
-        ))}
-        {error && <ErrorBox message={error} />}
-        <div className="flex flex-wrap justify-between gap-3 border-t pt-4">
-          <Button asChild variant="ghost">
-            <a href={boot.page?.startsWith('fejef') ? 'fejef' : 'formatura'}>
-              Voltar às opções
-            </a>
-          </Button>
-          <div className="flex gap-2">
-            {index > 0 && (
-              <Button
+          {steps.map((s, i) => (
+            <section
+              tabIndex={-1}
+              ref={(n) => {
+                panels.current[i] = n;
+              }}
+              key={i}
+              hidden={i !== index}
+              inert={i !== index}
+              className="wizard-panel"
+            >
+              <h2>{s.title}</h2>
+              <div className="fields">{s.body}</div>
+            </section>
+          ))}
+          {error && <ErrorBox message={error} />}
+          <div className="wizard-actions">
+            {index > 0 ? (
+              <button
                 type="button"
-                variant="outline"
+                className="action outline"
                 disabled={busy}
                 onClick={() => show(index - 1)}
               >
-                Etapa anterior
-              </Button>
+                <ArrowLeft aria-hidden="true" /> Voltar
+              </button>
+            ) : (
+              <span />
             )}
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Enviando…' : index === steps.length - 1 ? submit : 'Continuar →'}
-            </Button>
+            <button type="submit" className="action blue" disabled={busy}>
+              {busy ? 'Enviando…' : index === steps.length - 1 ? submit : 'Continuar'}
+              <ArrowRight aria-hidden="true" />
+            </button>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </DraftValues>
   );
 }
