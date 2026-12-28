@@ -41,7 +41,17 @@ export function PanelSearch({ sections }: any) {
         (priority.includes(a.id) ? priority.indexOf(a.id) : 99) -
         (priority.includes(b.id) ? priority.indexOf(b.id) : 99),
     )
-    .filter((s: any) => !q || fold(s.title).includes(fold(q)))
+    .filter((s: any) => {
+      if (!q) return true;
+      const aliases: Record<string, string> = {
+        emails: 'whatsapp mensagens fila comunicacoes',
+        students: 'alunos plaquinhas qr code pre-cadastro inscricoes',
+        'graduation-ops': 'acompanhamento pulseiras prazos lista oficial plaquinhas funil pendencias',
+        authorizations: 'autorizacoes responsaveis termos',
+        contracts: 'fotos contratos pacotes',
+      };
+      return fold([s.title, s.navTitle || '', aliases[s.id] || ''].join(' ')).includes(fold(q));
+    })
     .slice(0, 8);
   const groups = state.data?.groups || [],
     total = groups.reduce((n: number, g: any) => n + g.rows.length, 0);

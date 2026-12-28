@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
@@ -117,7 +117,14 @@ export function GraduationOps({ catalog, can, notify, mode }: any) {
         ))}
       </div>
       <p className="text-sm text-muted-foreground">{({ funnel: "Acompanhe os números e encontre quem ainda precisa concluir uma etapa.", wristbands: "Localize o aluno e registre as retiradas das pulseiras.", plaquinhas: "Envie as fotos, confira os dados e libere o pré-cadastro.", official: "Use a lista quando a escola disponibilizar os nomes. Ela não é obrigatória.", config: "Defina os locais e prazos da temporada. Os textos das mensagens estão em WhatsApp." } as Record<string,string>)[tab]}</p></>}
-      {tab !== 'config' && tab !== 'communication' && <Filters catalog={catalog} school={school} setSchool={setSchool} cls={cls} setCls={setCls} />}
+      {tab === 'plaquinhas' ? (
+        <div className="max-w-md">
+          <SelectField label="Turma do próximo lote de fotos (opcional)" name="plaquinha_class" value={cls} onChange={(e:any)=>setCls(e.target.value)}>
+            <option value="">Conferir em cada plaquinha</option>
+            {catalog.classes.map((c:any)=><option key={c.id} value={c.id}>{catalog.schools.find((x:any)=>x.id===c.school_id)?.name} · {c.name}</option>)}
+          </SelectField>
+        </div>
+      ) : tab !== 'config' && tab !== 'communication' && <Filters catalog={catalog} school={school} setSchool={setSchool} cls={cls} setCls={setCls} />}
       {tab === 'funnel' && (
         <Funnel state={funnel} school={school} cls={cls} />
       )}
@@ -209,6 +216,8 @@ function Wristbands({ state, run, busy, can }: any) {
     [status, setStatus] = useState('');
   if (state.loading) return <Busy />;
   if (state.error) return <ErrorBox message={state.error} />;
+  const [confirming, setConfirming] = useState('');
+  useEffect(() => { setSelected([]); setConfirming(''); }, [q, status]);
   const d = state.data,
     rows = d.rows.filter(
       (r: any) =>
@@ -243,17 +252,23 @@ function Wristbands({ state, run, busy, can }: any) {
           </SelectField>
           <div className="flex items-end">
             <Button variant="outline" disabled={busy} onClick={() => run('wristband_sync', {})}>
-              Sincronizar autorizados
+              Trazer autorizados novos
             </Button>
           </div>
         </div>
         {can('guests', true) && (
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy || !selected.length} onClick={() => run('wristband_pickup', { ids: JSON.stringify(selected) })}>
-              Marcar retirada dos selecionados ({selected.length})
+            <Button disabled={busy || !selected.length} onClick={async () => {
+              if (confirming !== 'pickup') { setConfirming('pickup'); return; }
+              if (await run('wristband_pickup', { ids: JSON.stringify(selected) })) { setSelected([]); setConfirming(''); }
+            }}>
+              {confirming === 'pickup' ? `Confirmar retirada de ${selected.length} aluno(s)?` : `Marcar retirada dos selecionados (${selected.length})`}
             </Button>
-            <Button variant="outline" disabled={busy || !selected.length} onClick={() => run('wristband_paid', { ids: JSON.stringify(selected) })}>
-              Registrar pagamento dos pais
+            <Button variant="outline" disabled={busy || !selected.length} onClick={async () => {
+              if (confirming !== 'paid') { setConfirming('paid'); return; }
+              if (await run('wristband_paid', { ids: JSON.stringify(selected) })) { setSelected([]); setConfirming(''); }
+            }}>
+              {confirming === 'paid' ? `Confirmar pagamento de ${selected.length} aluno(s)?` : 'Registrar pagamento dos pais'}
             </Button>
           </div>
         )}
@@ -298,7 +313,7 @@ function Wristbands({ state, run, busy, can }: any) {
               </div>
             </article>
           ))}
-          {!rows.length && <p className="text-sm text-muted-foreground">Nenhuma pulseira neste filtro. Use “Sincronizar autorizados” para registros antigos.</p>}
+          {!rows.length && <p className="text-sm text-muted-foreground">Nenhuma pulseira neste filtro. Limpe a busca/situação ou use “Trazer autorizados novos” se alguém autorizou e não apareceu.</p>}
         </div>
       </Block>
     </div>
@@ -308,6 +323,7 @@ function Wristbands({ state, run, busy, can }: any) {
 function Official({ state, catalog, cls, setCls, run, busy }: any) {
   const [names, setNames] = useState(''),
     [selected, setSelected] = useState<number[]>([]),
+    [confirmRemove, setConfirmRemove] = useState<number | null>(null),
     [editing, setEditing] = useState<any>(null);
   if (state.loading) return <Busy />;
   if (state.error) return <ErrorBox message={state.error} />;
@@ -327,8 +343,7 @@ function Official({ state, catalog, cls, setCls, run, busy }: any) {
       <Block title="Lista oficial da turma">
         <details className="sl-disclosure" open={!rows.length}><summary>Importar nomes (opcional)</summary>
         <p className="text-sm text-muted-foreground">
-          Cole um nome por linha ou envie CSV. A mesma lista gera as plaquinhas com nome e série
-          para a foto de identificação; depois marque quem já fez a foto oficial sem plaquinha.
+          Cole um nome por linha ou envie CSV. A mesma lista gera os cartões de identificação com nome e série para a foto; depois marque quem já fez a foto oficial sem cartão. (Plaquinha com QR Code é outra coisa: fica em Pré-cadastro.)
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Turma da lista" name="official_class" value={cls} onChange={(e:any)=>setCls(e.target.value)}>
@@ -344,18 +359,21 @@ function Official({ state, catalog, cls, setCls, run, busy }: any) {
           <label className="text-sm font-medium" htmlFor="official_names">Nomes dos alunos</label>
           <Textarea id="official_names" rows={7} value={names} onChange={(e:any)=>setNames(e.target.value)} placeholder={'Um nome por linha'} />
         </div>
-        <Button disabled={busy || !cls || !names.trim()} onClick={async()=>{await run('official_students_import',{class_id:cls,names}); setNames('');}}>
-          Importar sem duplicar
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={busy || !cls || !names.trim()} onClick={async()=>{ if (await run('official_students_import',{class_id:cls,names})) setNames(''); }}>
+            Importar sem duplicar
+          </Button>
+          {names.trim() && <span className="text-sm text-muted-foreground">{names.split('\n').filter((v:string)=>v.trim()).length} nome(s) lidos — confira antes de importar. Se der erro, o texto fica aqui.</span>}
+        </div>
         </details>
       </Block>
       <Block title="Lista oficial e fotografados">
         <div className="flex flex-wrap gap-2">
-          <Button disabled={busy || !selected.length} onClick={()=>run('official_photographed_batch',{ids:JSON.stringify(selected),photographed:'1'})}>
+          <Button disabled={busy || !selected.length} onClick={async()=>{ if (await run('official_photographed_batch',{ids:JSON.stringify(selected),photographed:'1'})) setSelected([]); }}>
             Marcar fotografados ({selected.length})
           </Button>
-          <Button variant="outline" disabled={!rows.length} onClick={printPlaquinhas}>Imprimir plaquinhas</Button>
-          <Button variant="outline" disabled={!rows.length} onClick={()=>downloadCsv('plaquinhas.csv', state.data.plaquinhas)}>CSV das plaquinhas</Button>
+          <Button variant="outline" disabled={!rows.length} onClick={printPlaquinhas}>Imprimir cartões de identificação</Button>
+          <Button variant="outline" disabled={!rows.length} onClick={()=>downloadCsv('plaquinhas.csv', state.data.plaquinhas)}>Baixar cartões (CSV)</Button>
         </div>
         <ul className="divide-y text-sm">
           {rows.map((r:any)=>(
@@ -372,7 +390,7 @@ function Official({ state, catalog, cls, setCls, run, busy }: any) {
               ) : (
                 <Button size="sm" variant="outline" onClick={()=>setEditing(r)}>Editar</Button>
               )}
-              <Button size="sm" variant="ghost" disabled={busy} onClick={()=>run('official_student_delete',{id:r.id})}>Remover</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={async()=>{ if (confirmRemove !== r.id) { setConfirmRemove(r.id); return; } if (await run('official_student_delete',{id:r.id})) setConfirmRemove(null); }}>{confirmRemove === r.id ? 'Confirmar remoção?' : 'Remover'}</Button>
             </li>
           ))}
         </ul>
@@ -483,6 +501,7 @@ async function readQrCode(file: File): Promise<string> {
 
 function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError, canWrite }: any) {
   const [uploading, setUploading] = useState(false),
+    [confirmDiscard, setConfirmDiscard] = useState<number | null>(null),
     [selected, setSelected] = useState<number[]>([]),
     [edits, setEdits] = useState<any>({}),
     [photos, setPhotos] = useState<any>({});
@@ -507,7 +526,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
       form.append('codes', JSON.stringify(codes));
       if (cls) form.append('class_id', cls);
       const r = await request('plaquinha_upload', form);
-      notify(r.message);
+      notify(files.length > 60 ? `Enviadas as primeiras 60 de ${files.length} fotos. Envie as ${files.length - 60} restantes em outro lote.` : r.message);
       refresh((v: number) => v + 1);
     } catch (e: any) {
       setError(e.message);
@@ -531,7 +550,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
           Envie as fotos das plaquinhas em lote (até 60 por vez). O código do QR é lido
           automaticamente aqui no navegador; nome, escola, série e WhatsApp escritos à mão você
           confere e corrige abaixo, com a foto ao lado. <strong>Nada é gerado nem enviado sem o seu OK.</strong>{' '}
-          Se selecionar a turma no filtro acima, ela já vem preenchida no lote.
+          Se escolher a turma do lote acima, ela já vem preenchida nas plaquinhas enviadas.
         </p>
         <div className="space-y-2">
           <label className="text-sm font-medium" htmlFor="plaquinha_files">
@@ -546,6 +565,8 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
             onChange={(e: any) => upload(e.target.files)}
           />
           {uploading && <p className="text-sm">Lendo os QR Codes e enviando…</p>}
+          <p className="text-xs text-muted-foreground">Formatos aceitos: JPG, PNG ou WebP. Foto HEIC de iPhone não aparece no seletor — converta para JPG antes.</p>
+          {!canWrite && <p className="rounded-lg bg-amber-50 p-3 text-sm">Seu acesso é só de consulta nesta tela. Para subir fotos e dar OK, fale com o administrador.</p>}
         </div>
         <p className="text-sm text-muted-foreground">
           {d.totals.pending_review} aguardando conferência · {d.totals.approved} aprovadas ·{' '}
@@ -559,7 +580,10 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
             disabled={busy || !canWrite || !selected.length}
             onClick={async () => {
               const batch = pending.filter((v: any) => selected.includes(v.id) && photos[v.id]);
-              if (!batch.length || batch.length !== selected.length) return;
+              if (!batch.length || batch.length !== selected.length) {
+                setError('Abra a foto de cada plaquinha selecionada antes de dar OK — é a conferência que evita WhatsApp trocado.');
+                return;
+              }
               for (const r of batch) {
                 if (edits[r.id] && !(await run("plaquinha_save", { ...r, ...edits[r.id] }))) return;
               }
@@ -569,7 +593,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
             Dar OK nos selecionados ({selected.length})
           </Button>
           <span className="self-center text-xs text-muted-foreground">
-            O OK gera o pré-cadastro e enfileira a mensagem de WhatsApp (provedor ainda não
+            {pending.filter((r:any)=>photos[r.id]).length} de {pending.length} fotos abertas para conferência. O OK gera o pré-cadastro e enfileira a mensagem de WhatsApp (provedor ainda não
             configurado: fica na fila, sem envio real).
           </span>
         </div>
@@ -657,7 +681,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" disabled={busy || !canWrite} onClick={() => run('plaquinha_save', { ...r, ...edits[r.id] })}>
-                  Salvar conferência
+                  Salvar sem dar OK
                 </Button>
                 <Button
                   size="sm"
@@ -670,8 +694,8 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
                 >
                   Conferido, dar OK
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy || !canWrite} onClick={() => run('plaquinha_discard', { id: r.id })}>
-                  Descartar
+                <Button size="sm" variant="ghost" disabled={busy || !canWrite} onClick={async () => { if (confirmDiscard !== r.id) { setConfirmDiscard(r.id); return; } if (await run('plaquinha_discard', { id: r.id })) setConfirmDiscard(null); }}>
+                  {confirmDiscard === r.id ? 'Confirmar descarte?' : 'Descartar'}
                 </Button>
               </div>
             </article>
