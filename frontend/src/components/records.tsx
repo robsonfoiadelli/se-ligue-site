@@ -175,7 +175,7 @@ export function Records({ kind, catalog, can, notify }: any) {
             <p className="font-semibold">Pré-cadastro pelas fotos das plaquinhas</p>
             <p className="mt-1 text-sm text-muted-foreground">Envie as fotos, leia os QR Codes e confira os dados dos alunos.</p>
           </div>
-          <Button asChild><a href="#students/plaquinhas"><ScanLine className="mr-2 h-4 w-4" />Pré-cadastro por QR Code</a></Button>
+          <Button asChild><a href="#students/plaquinhas" onClick={(e) => { if (location.hash === '#students/plaquinhas') { e.preventDefault(); dispatchEvent(new HashChangeEvent('hashchange')); } }}><ScanLine className="mr-2 h-4 w-4" />Pré-cadastro por QR Code</a></Button>
         </div>
       )}
       <QueryActivity state={state} />
