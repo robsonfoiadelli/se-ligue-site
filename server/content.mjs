@@ -1,7 +1,7 @@
 import defaults from "./defaults.json" with { type: "json" };
 import { add } from "./api.mjs";
 import { fail, clean, digest, now, token } from "./security.mjs";
-import { setting, setSetting, catalog, bool, paginate } from "./domain.mjs";
+import { setting, setSetting, catalog, bool, paginate, formWindow } from "./domain.mjs";
 export const pageTitles = {
   formatura: "Formaturas Se Ligue",
   inscricao: "Inscrição do aluno",
@@ -46,7 +46,24 @@ export function pageData(s, c, key) {
       ...setting(s, "content_" + key, c.season, {}),
     },
     layout: s.setting("layout_" + key, { blocks: {}, extra: [] }),
-    open: gates[key] ? catalog(s, c)[gates[key]] : null,
+    // open = interruptor manual (editor da página); effective_open já
+    // considera abertura/prazo configurados.
+    open: gates[key]
+      ? setting(s, gates[key], c.season, "0") === "1"
+      : null,
+    effective_open: gates[key] ? catalog(s, c)[gates[key]] : null,
+    form_window: gates[key]
+      ? formWindow(
+          s,
+          c.season,
+          {
+            registration_open: "registration",
+            authorization_open: "authorization",
+            contracts_open: "contracts",
+            guests_open: "guests",
+          }[gates[key]],
+        )
+      : null,
     popup: defaults.popups[key]
       ? { ...defaults.popups[key], ...setting(s, "popup_" + key, c.season, {}) }
       : null,
@@ -138,9 +155,15 @@ add("page_editor_save", "admin", true, (s, c, d) => {
   if (
     v.open &&
     d.key === "contratacao" &&
-    (!catalog(s, c).packages.length || !v.terms)
+    (!catalog(s, c).packages.length || !String(v.terms || "").trim())
   )
     fail("Cadastre um pacote ativo e revise as condições.");
+  if (
+    v.open &&
+    d.key === "autorizacao" &&
+    !String(v.terms || "").trim()
+  )
+    fail("Preencha as condições da autorização antes de abrir o formulário.");
   for (const key of ["title", "intro"])
     setSetting(s, "page_" + d.key + "_" + key, v[key], c.season);
   if (v.content) setSetting(s, "content_" + d.key, v.content, c.season);

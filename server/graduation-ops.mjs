@@ -10,19 +10,30 @@ import {
 } from "./security.mjs";
 import {
   acceptedAuthorization,
+  activatePendingWhatsapp,
   bool,
+  declinedAuthorization,
   ensureWristbands,
   isAuthorized,
+  parseConfiguredDate,
+  phoneMatchesSearch,
+  publicBaseUrl,
   publicConfigKeys,
   queueWristbandWhatsapp,
   scoped,
   setSetting,
   setting,
+  validateFormWindowPairs,
+  whatsappProviderConfigured,
   wristbandConfig,
   wristbandMessage,
   wristbandView,
 } from "./domain.mjs";
 
+const brl = (v) =>
+  Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const wristbandUnitPrice = (s, c) =>
+  Math.max(0, Number(setting(s, "guest_price", c.season, "0")) || 0);
 const parseIds = (value) => {
   let ids = value;
   if (typeof value === "string") {
@@ -69,33 +80,8 @@ function syncWristbands(s, c) {
   }
   return { created, messages };
 }
-function activateWhatsappQueue(s, c) {
-  const config = wristbandConfig(s, c.season);
-  if (!config.wristband_pickup_location) return 0;
-  let changed = 0;
-  for (const row of s
-    .all("whatsapp_queue")
-    .filter(
-      (v) =>
-        v.season === c.season &&
-        v.event === "wristband_pickup" &&
-        v.status === "pending_configuration",
-    )) {
-    const st = s.get("students", row.student_id);
-    if (!st) continue;
-    s.put("whatsapp_queue", row.id, {
-      ...row,
-      body: wristbandMessage(s, c.season, st, config),
-      status: row.to ? "queued" : "missing_phone",
-      updated_at: now(),
-    });
-    changed++;
-  }
-  return changed;
-}
-
 add("wristband_config", "admin", false, (s, c) => ({
-  config: wristbandConfig(s, c.season),
+  config: wristbandConfig(s, c.season, c.publicUrl),
   queue: {
     pending_configuration: s
       .all("whatsapp_queue")
@@ -107,6 +93,17 @@ add("wristband_config", "admin", false, (s, c) => ({
   },
 }));
 add("wristband_config_save", "admin", true, (s, c, d) => {
+  validateFormWindowPairs(s, c.season, d);
+  if (d.public_base_url) {
+    let url;
+    try {
+      url = new URL(clean(d.public_base_url, 500));
+    } catch {
+      fail("Confira o endereço público do site: use o endereço completo, com https://.");
+    }
+    if (url.protocol !== "https:" && url.hostname !== "localhost")
+      fail("Confira o endereço público do site: use endereço HTTPS.");
+  }
   for (const key of [
     ...publicConfigKeys,
     "public_base_url",
@@ -120,13 +117,24 @@ add("wristband_config_save", "admin", true, (s, c, d) => {
     if (d[key] === undefined) continue;
     let value = clean(d[key], key.endsWith("_template") ? 2000 : 500);
     if (key === "help_whatsapp" && value) value = phone(value);
+    if (key === "public_base_url" && value) {
+      let url;
+      try {
+        url = new URL(value);
+      } catch {
+        fail("Confira o endereço público do site: use o endereço completo, com https://.");
+      }
+      if (url.protocol !== "https:" && url.hostname !== "localhost")
+        fail("Confira o endereço público do site: use endereço HTTPS.");
+      value = url.href.replace(/\/+$/, "");
+    }
     if (key.endsWith("_deadline") || key.endsWith("_opens_at")) {
-      if (value && Number.isNaN(Date.parse(value)))
+      if (value && parseConfiguredDate(value) === null)
         fail("Confira as datas e prazos informados.");
     }
     setSetting(s, key, value, c.season);
   }
-  const config = wristbandConfig(s, c.season);
+  const config = wristbandConfig(s, c.season, c.publicUrl);
   for (const row of s
     .all("wristbands")
     .filter((v) => v.season === c.season && !v.holders?.every((h) => h.picked_up_at))) {
@@ -140,28 +148,43 @@ add("wristband_config_save", "admin", true, (s, c, d) => {
     .all("whatsapp_queue")
     .filter((v) => v.season === c.season && v.status === "queued").length;
   const synced = syncWristbands(s, c);
-  activateWhatsappQueue(s, c);
+  activatePendingWhatsapp(s, c.publicUrl);
   const activated = Math.max(
     0,
     s.all("whatsapp_queue").filter((v) => v.season === c.season && v.status === "queued")
       .length - queuedBefore,
   );
+  const pending = s
+    .all("whatsapp_queue")
+    .filter((v) => v.season === c.season && v.status === "pending_configuration")
+    .length;
   return {
     message:
       "Configuração salva." +
-      (config.wristband_pickup_location
+      (activated
         ? ` ${activated} mensagem(ns) de WhatsApp liberada(s) para a fila.`
-        : " TODO: informe o local de retirada para liberar as mensagens."),
+        : "") +
+      (!config.public_base_url_configured
+        ? " Atenção: falta o endereço público do site — mensagens com link ficam pendentes de configuração."
+        : "") +
+      (!config.wristband_pickup_location
+        ? " Informe o local de retirada para liberar as mensagens de pulseira."
+        : "") +
+      (pending ? ` ${pending} mensagem(ns) aguardando configuração.` : ""),
     config,
     synced,
     activated,
+    pending_configuration: pending,
   };
 });
 add("wristband_sync", "guests", true, (s, c) => {
   const synced = syncWristbands(s, c),
-    activated = activateWhatsappQueue(s, c);
+    activated = activatePendingWhatsapp(s, c.publicUrl);
   return {
-    message: `${synced.created} pulseira(s) liberada(s) automaticamente; ${activated} mensagem(ns) ativada(s).`,
+    message:
+      synced.created || activated
+        ? `${synced.created} conjunto(s) de pulseiras liberado(s) para alunos autorizados; ${activated} mensagem(ns) entrou(aram) na fila de WhatsApp.`
+        : "Nenhum autorizado novo para liberar: nenhuma pulseira nem mensagem nova foi criada.",
     ...synced,
     activated,
   };
@@ -183,17 +206,27 @@ add("wristband_list", "guests", false, (s, c, d) => {
         message = messages
           .filter((v) => v.student_id === st.id && v.event === "wristband_pickup")
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+      const dueCount = view.holders.filter((h) => h.payment_due).length;
       return {
         ...view,
         student: studentRow(s, st),
         message_status: message?.status || "not_queued",
         message_id: message?.id || null,
+        payment_due_count: dueCount,
+        amount_due: dueCount * wristbandUnitPrice(s, c),
       };
     });
   if (d.school_id) rows = rows.filter((v) => Number(v.student.school_id) === Number(d.school_id));
   if (d.class_id) rows = rows.filter((v) => Number(v.student.class_id) === Number(d.class_id));
   if (d.status) rows = rows.filter((v) => v.status === d.status || v.message_status === d.status);
-  if (d.q) rows = rows.filter((v) => fold(v.student.name).includes(fold(d.q)));
+  if (d.q)
+    rows = rows.filter(
+      (v) =>
+        fold(v.student.name).includes(fold(d.q)) ||
+        fold(v.student.guardian_name).includes(fold(d.q)) ||
+        phoneMatchesSearch(v.student.whatsapp, d.q) ||
+        phoneMatchesSearch(v.student.guardian_whatsapp, d.q),
+    );
   rows.sort(
     (a, b) =>
       a.student.school_name.localeCompare(b.student.school_name, "pt-BR") ||
@@ -205,7 +238,11 @@ add("wristband_list", "guests", false, (s, c, d) => {
   );
   return {
     rows,
-    config: wristbandConfig(s, c.season),
+    config: wristbandConfig(s, c.season, c.publicUrl),
+    payment: {
+      unit_price: wristbandUnitPrice(s, c),
+      amount_due: rows.reduce((n, v) => n + (v.amount_due || 0), 0),
+    },
     totals: {
       authorized: authorized.length,
       released: rows.length,
@@ -216,7 +253,12 @@ add("wristband_list", "guests", false, (s, c, d) => {
       pending_configuration: rows.filter(
         (v) => v.message_status === "pending_configuration",
       ).length,
+      // queued conta alunos (última mensagem de cada um); queued_messages
+      // conta mensagens na fila, incluindo reenvios — por isso podem diferir.
       queued: rows.filter((v) => v.message_status === "queued").length,
+      queued_messages: messages.filter(
+        (v) => v.event === "wristband_pickup" && v.status === "queued",
+      ).length,
     },
   };
 });
@@ -225,41 +267,97 @@ add("wristband_pickup", "guests", true, (s, c, d) => {
     holderName = clean(d.holder, 40),
     picked = d.picked_up === undefined ? true : bool(d.picked_up);
   if (!ids.length) fail("Selecione ao menos um aluno.");
-  let changed = 0;
+  let changed = 0,
+    already = 0,
+    studentsChanged = 0;
   for (const id of ids) {
     const row = scoped(s, "wristbands", id, c);
-    const holders = (row.holders || []).map((h) =>
-      !holderName || h.holder === holderName
-        ? {
-            ...h,
-            code: clean(d.code, 80) && ids.length === 1 && h.holder === holderName ? clean(d.code, 80) : h.code,
-            picked_up_at: picked ? h.picked_up_at || now() : "",
-            picked_by: picked ? c.user.id : "",
-          }
-        : h,
-    );
-    s.put("wristbands", id, { ...row, holders });
-    changed++;
+    let rowChanged = 0;
+    const holders = (row.holders || []).map((h) => {
+      if (holderName && h.holder !== holderName) return h;
+      if (picked && h.picked_up_at) {
+        already++;
+        return h;
+      }
+      if (!picked && !h.picked_up_at) {
+        already++;
+        return h;
+      }
+      rowChanged++;
+      return {
+        ...h,
+        code: clean(d.code, 80) && ids.length === 1 && h.holder === holderName ? clean(d.code, 80) : h.code,
+        picked_up_at: picked ? now() : "",
+        picked_by: picked ? c.user.id : "",
+      };
+    });
+    if (rowChanged) {
+      s.put("wristbands", id, { ...row, holders });
+      changed += rowChanged;
+      studentsChanged++;
+    }
   }
-  return { message: `${changed} registro(s) de retirada atualizado(s).`, changed };
+  return {
+    message: changed
+      ? `${picked ? "Retirada registrada" : "Retirada desfeita"}: ${changed} pulseira(s) de ${studentsChanged} aluno(s).` +
+        (already ? ` ${already} já estava(m) assim e não foi(ram) alterada(s).` : "")
+      : `Nada novo registrado: ${already} pulseira(s) já estava(m) ${picked ? "retirada(s)" : "sem retirada"}.`,
+    changed: studentsChanged,
+    holders_changed: changed,
+    already,
+  };
 });
 add("wristband_paid", "guests", true, (s, c, d) => {
   const ids = parseIds(d.ids || d.id),
-    holderName = clean(d.holder, 40);
-  let changed = 0;
+    holderName = clean(d.holder, 40),
+    unitPrice = wristbandUnitPrice(s, c);
+  if (!ids.length) fail("Selecione ao menos um aluno.");
+  let holdersChanged = 0,
+    studentsChanged = 0,
+    alreadyPaid = 0,
+    notDue = 0;
   for (const id of ids) {
-    const row = scoped(s, "wristbands", id, c);
-    s.put("wristbands", id, {
-      ...row,
-      holders: (row.holders || []).map((h) =>
-        h.holder !== "Aluno" && (!holderName || h.holder === holderName)
-          ? { ...h, paid_at: h.paid_at || now(), paid_by: c.user.id }
-          : h,
-      ),
+    const row = scoped(s, "wristbands", id, c),
+      view = wristbandView(s, c, row);
+    let rowChanged = 0;
+    const holders = (row.holders || []).map((h) => {
+      if (h.holder === "Aluno" || (holderName && h.holder !== holderName)) return h;
+      if (h.paid_at) {
+        alreadyPaid++;
+        return h;
+      }
+      if (!view.holders.find((v) => v.holder === h.holder)?.payment_due) {
+        notDue++;
+        return h;
+      }
+      rowChanged++;
+      return { ...h, paid_at: now(), paid_by: c.user.id };
     });
-    changed++;
+    if (rowChanged) {
+      s.put("wristbands", id, { ...row, holders });
+      holdersChanged += rowChanged;
+      studentsChanged++;
+    }
   }
-  return { message: `${changed} pagamento(s) de pulseira registrado(s).`, changed };
+  const amount = holdersChanged * unitPrice,
+    notes = [
+      alreadyPaid ? `${alreadyPaid} pulseira(s) já estava(m) paga(s)` : "",
+      notDue ? `${notDue} sem pagamento devido (prazo não vencido ou já retirada)` : "",
+    ].filter(Boolean);
+  return {
+    message: holdersChanged
+      ? (unitPrice
+          ? `Pagamento registrado: ${brl(amount)} (${holdersChanged} pulseira(s) dos pais × ${brl(unitPrice)}) de ${studentsChanged} aluno(s).`
+          : `Pagamento registrado para ${holdersChanged} pulseira(s) dos pais de ${studentsChanged} aluno(s), sem valor: o valor por pulseira não está configurado, confira quanto foi cobrado.`) +
+        (notes.length ? ` Sem alteração: ${notes.join("; ")}.` : "")
+      : `Nada novo registrado: ${notes.join("; ") || "nenhuma pulseira dos pais com pagamento devido nos selecionados"}.`,
+    changed: studentsChanged,
+    holders_changed: holdersChanged,
+    already_paid: alreadyPaid,
+    not_due: notDue,
+    amount,
+    unit_price: unitPrice,
+  };
 });
 add("wristband_whatsapp_resend", "guests", true, (s, c, d) => {
   const st = scoped(s, "students", Number(d.student_id), c);
@@ -275,19 +373,50 @@ add("wristband_whatsapp_resend", "guests", true, (s, c, d) => {
     status: message.status,
   };
 });
-add("whatsapp_queue_list", "admin", false, (s, c) => ({
-  rows: s
+const whatsappEventLabels = {
+  pre_registration: "Pré-cadastro pela plaquinha",
+  student_completed: "Confirmação da inscrição do aluno",
+  guardian_authorization: "Pedido de autorização ao responsável",
+  authorization_confirmed: "Confirmação da autorização",
+  wristband_pickup: "Retirada das pulseiras",
+};
+add("whatsapp_queue_list", "admin", false, (s, c) => {
+  const all = s
     .all("whatsapp_queue")
     .filter((v) => v.season === c.season)
-    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
-    .slice(0, 500)
-    .map((row) => ({
+    // Fila em ordem cronológica: as mais antigas primeiro, como serão enviadas.
+    .sort(
+      (a, b) =>
+        String(a.created_at).localeCompare(String(b.created_at)) || a.id - b.id,
+    );
+  const rows = all.slice(0, 500).map((row) => {
+    const pre = row.pre_registration_id
+      ? s.get("pre_registrations", row.pre_registration_id)
+      : null;
+    return {
       ...row,
-      student_name: s.get("students", row.student_id)?.name || "",
-    })),
-  provider_configured: false,
-  note: "Provedor oficial ainda não configurado; mensagens ficam enfileiradas, sem envio real.",
-}));
+      student_name:
+        s.get("students", row.student_id)?.name ||
+        pre?.name ||
+        row.variables?.aluno ||
+        "",
+      event_label: whatsappEventLabels[row.event] || "Mensagem automática",
+      recipient_name: row.variables?.responsavel || "",
+    };
+  });
+  const counts = {};
+  for (const row of all) counts[row.status] = (counts[row.status] || 0) + 1;
+  return {
+    rows,
+    total: all.length,
+    shown: rows.length,
+    counts,
+    provider_configured: whatsappProviderConfigured(),
+    public_base_url_configured: !!publicBaseUrl(s, c.season, c.publicUrl),
+    effective_public_base_url: publicBaseUrl(s, c.season, c.publicUrl),
+    note: "Provedor oficial ainda não configurado; mensagens ficam enfileiradas, sem envio real. Ordem: das mais antigas para as mais novas.",
+  };
+});
 
 function officialRows(s, c) {
   const students = s
@@ -493,17 +622,32 @@ export function graduationFunnel(s, c) {
       picked = released.filter((v) =>
         wristbandView(s, c, v).picked_up,
       );
-    const photographed = off.length
-      ? off.filter((v) => v.photographed).length
-      : enrolled.filter((v) => v.photographed_at).length;
-    const preRegistered = s
+    const preRows = s
       .all("pre_registrations")
       .filter(
         (v) =>
           v.season === c.season &&
           !v.removed_at &&
           inClass(classId, v.class_id),
-      ).length;
+      );
+    // Fotografados conta pessoas únicas de qualquer caminho: lista oficial
+    // marcada, plaquinha aprovada/pré-cadastro e aluno marcado como fotografado.
+    // Sem lista oficial (opcional), as plaquinhas aprovadas já contam.
+    const photographedKeys = new Set(),
+      personKey = ({ student_id, class_id, name }) => {
+        const matched =
+          (student_id && enrolled.find((v) => v.id === student_id)) ||
+          enrolled.find((v) => v.class_id === class_id && fold(v.name) === fold(name));
+        return matched ? "aluno:" + matched.id : `nome:${class_id}:${fold(name)}`;
+      };
+    for (const v of off.filter((v) => v.photographed))
+      photographedKeys.add(personKey(v));
+    for (const v of preRows.filter((v) => v.photographed_at || v.plaquinha_id))
+      photographedKeys.add(personKey(v));
+    for (const v of enrolled.filter((v) => v.photographed_at))
+      photographedKeys.add("aluno:" + v.id);
+    const photographed = photographedKeys.size;
+    const preRegistered = preRows.length;
     const values = {
       official: off.length,
       photographed,
@@ -589,7 +733,10 @@ export function graduationFunnel(s, c) {
       })),
     not_authorized: students
       .filter((st) => !acceptedAuthorization(s, st.id))
-      .map((st) => studentRow(s, st)),
+      .map((st) => ({
+        ...studentRow(s, st),
+        declined: !!declinedAuthorization(s, st.id),
+      })),
     without_package: students
       .filter(
         (st) =>
@@ -624,7 +771,7 @@ export function graduationFunnel(s, c) {
       label: "Baile não configurado / sem dados neste sistema",
       value: null,
     },
-    config: wristbandConfig(s, c.season),
+    config: wristbandConfig(s, c.season, c.publicUrl),
   };
 }
 add("graduation_funnel", "dashboard", false, (s, c) => {

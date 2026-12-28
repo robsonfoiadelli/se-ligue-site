@@ -19,8 +19,8 @@ export function Preferences({ mode, notify }: any) {
               <Block title={general ? 'Endereço do sistema' : 'Organização da temporada'}>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {general
-                    ? 'O endereço HTTPS é utilizado nos links privados, nos e-mails e na recuperação de acesso.'
-                    : 'Defina quais cadastros estão abertos e as condições desta temporada. As mensagens automáticas ficam em Comunicações da formatura.'}
+                    ? 'O endereço HTTPS é utilizado nos links privados, nos e-mails, na recuperação de acesso e — se o endereço das mensagens estiver vazio — nos links das mensagens de WhatsApp. É um endereço só: não precisa repetir o domínio em outro lugar.'
+                    : 'Defina quais cadastros estão abertos e as condições desta temporada. Abertura e prazo configurados em Prazos e retirada também governam: antes da abertura e depois do prazo o formulário fecha, mesmo com o interruptor ligado. As mensagens automáticas ficam em Comunicações da formatura.'}
                 </p>
                 {general ? (
                   <p className="break-all text-sm">
@@ -29,23 +29,41 @@ export function Preferences({ mode, notify }: any) {
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {[
-                      ['registration_open', 'Inscrições'],
-                      ['authorization_open', 'Autorizações'],
-                      ['contracts_open', 'Fotos'],
-                      ['guests_open', 'Convidados'],
-                    ].map(([k, l]) => (
-                      <div key={k} className="rounded-lg border p-4">
-                        <p className="text-sm font-medium">{l}</p>
-                        <p
-                          className={
-                            'mt-2 text-xs ' +
-                            (values[k] === '1' ? 'text-emerald-700' : 'text-slate-500')
-                          }
-                        >
-                          {values[k] === '1' ? 'Aberto' : 'Fechado'}
-                        </p>
-                      </div>
-                    ))}
+                      ['registration_open', 'registration', 'Inscrições'],
+                      ['authorization_open', 'authorization', 'Autorizações'],
+                      ['contracts_open', 'contracts', 'Fotos'],
+                      ['guests_open', 'guests', 'Convidados'],
+                    ].map(([k, kind, l]) => {
+                      const window = d.form_windows?.[kind],
+                        open = window ? window.open : values[k] === '1';
+                      return (
+                        <div key={k} className="rounded-lg border p-4">
+                          <p className="text-sm font-medium">{l}</p>
+                          <p
+                            className={
+                              'mt-2 text-xs ' +
+                              (open ? 'text-emerald-700' : 'text-slate-500')
+                            }
+                          >
+                            {open ? 'Aberto' : 'Fechado'}
+                            {window && window.manual_open !== open
+                              ? window.state === 'not_yet_open'
+                                ? ' · aguardando a abertura configurada'
+                                : window.state === 'deadline_passed'
+                                  ? ' · prazo encerrado'
+                                  : ''
+                              : values[k] !== '1'
+                                ? ' · interruptor desligado'
+                                : ''}
+                          </p>
+                          {window?.message && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {window.message}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
                 {!general && d.photo_setup && (
@@ -111,10 +129,10 @@ export function Preferences({ mode, notify }: any) {
                               F(
                                 k,
                                 [
-                                  'Inscrições abertas',
-                                  'Autorizações abertas',
-                                  'Contratações de fotos abertas',
-                                  'Convidados abertos',
+                                  'Inscrições: interruptor manual ligado',
+                                  'Autorizações: interruptor manual ligado',
+                                  'Fotos: interruptor manual ligado',
+                                  'Convidados: interruptor manual ligado',
                                 ][i],
                                 'checkbox',
                                 false,
@@ -123,6 +141,11 @@ export function Preferences({ mode, notify }: any) {
                           ]}
                         />
                       </fieldset>
+                      <p className="text-xs text-muted-foreground">
+                        O interruptor desligado fecha o formulário sempre. Ligado, quem manda é a
+                        abertura/prazo de Prazos e retirada: sem data, fica aberto; com data, abre
+                        e fecha nela. Para abrir sozinho na data, deixe o interruptor ligado.
+                      </p>
                       <fieldset className="space-y-3 rounded-xl border p-4">
                         <legend className="px-1 text-sm font-semibold">Convidados e fotos</legend>
                         <Fields

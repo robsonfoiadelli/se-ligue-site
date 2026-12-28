@@ -507,7 +507,14 @@ export function PublicPages({ notify }: any) {
                     <h3 className="font-semibold">{p.title}</h3>
                     {p.open !== null && (
                       <span className="rounded-full bg-slate-100 px-3 py-1 text-xs">
-                        {p.open ? 'Aberto' : 'Fechado'}
+                        {(p.effective_open ?? p.open) ? 'Aberto' : 'Fechado'}
+                        {p.form_window && p.open !== p.effective_open
+                          ? p.form_window.state === 'not_yet_open'
+                            ? ' · aguardando abertura'
+                            : p.form_window.state === 'deadline_passed'
+                              ? ' · prazo encerrado'
+                              : ''
+                          : ''}
                       </span>
                     )}
                   </div>

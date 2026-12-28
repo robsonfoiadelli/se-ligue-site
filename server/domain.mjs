@@ -75,6 +75,23 @@ export function acceptedAuthorization(s, studentId) {
       String(b.created_at || "").localeCompare(String(a.created_at || "")),
     )[0] || null;
 }
+// Recusa vigente: existe registro "declined" e nenhuma autorização aceita.
+// Se o responsável reconsiderar e autorizar depois, a recusa deixa de valer
+// (o registro antigo fica só como histórico).
+export function declinedAuthorization(s, studentId) {
+  if (acceptedAuthorization(s, studentId)) return null;
+  return s
+    .all("authorizations")
+    .filter(
+      (a) =>
+        a.student_id === studentId &&
+        !a.removed_at &&
+        a.link_status === "declined",
+    )
+    .sort((a, b) =>
+      String(b.created_at || "").localeCompare(String(a.created_at || "")),
+    )[0] || null;
+}
 export function isAuthorized(s, studentId) {
   const version = s.version("authorizations");
   let index = authorizationIndexes.get(s);
@@ -105,11 +122,143 @@ export const publicConfigKeys = [
   "wristband_pickup_location",
   "wristband_pickup_hours",
   "wristband_pickup_deadline",
+  "photo_balance_due",
 ];
 export function publicConfig(s, season) {
   return Object.fromEntries(
     publicConfigKeys.map((k) => [k, setting(s, k, season, "")]),
   );
+}
+// Provedor oficial de WhatsApp ainda não configurado: a fila guarda as
+// mensagens, nada é enviado de verdade. Quando um provedor entrar, este é o
+// único ponto que muda — telas e textos leem daqui, sem prometer envio antes.
+export const whatsappProviderConfigured = () => false;
+// Datas configuradas no painel (datetime-local, sem fuso) são horário de
+// Brasília. Com fuso explícito (Z/offset), respeita o que foi gravado.
+export function parseConfiguredDate(value, { endOfDay = false } = {}) {
+  const raw = clean(value, 60);
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw))
+    return Date.parse(raw + (endOfDay ? "T23:59:59-03:00" : "T00:00:00-03:00"));
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(raw))
+    return Date.parse(raw + (raw.length === 16 ? ":00" : "") + "-03:00");
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+// Prazo em formato humano pt-BR para mensagens e telas: 20/12/2027 às 18h.
+export function formatDateTimePtBr(value) {
+  const at = typeof value === "number" ? value : parseConfiguredDate(value);
+  if (at === null || Number.isNaN(at)) return clean(value, 60);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(at))
+      .map((part) => [part.type, part.value]),
+  );
+  const hour = Number(parts.hour),
+    minute = Number(parts.minute);
+  return (
+    `${parts.day}/${parts.month}/${parts.year} às ${hour}h` +
+    (minute ? String(minute).padStart(2, "0") : "")
+  );
+}
+export const formWindowDefs = {
+  registration: {
+    label: "inscrições",
+    switchKey: "registration_open",
+    opensKey: "registration_opens_at",
+    deadlineKey: "registration_deadline",
+  },
+  authorization: {
+    label: "autorizações",
+    switchKey: "authorization_open",
+    opensKey: "authorization_opens_at",
+    deadlineKey: "authorization_deadline",
+  },
+  contracts: {
+    label: "contratações de fotos",
+    switchKey: "contracts_open",
+    opensKey: "contracts_opens_at",
+    deadlineKey: "contracts_deadline",
+  },
+  guests: {
+    label: "cadastros de convidados",
+    switchKey: "guests_open",
+    opensKey: "guests_opens_at",
+    deadlineKey: "guests_deadline",
+  },
+};
+// Abertura/prazo configurados governam de verdade, junto com o interruptor
+// manual: desligado fecha sempre; sem data configurada, só o interruptor
+// manda (temporada sem prazo não fecha sozinha).
+export function formWindow(s, season, kind, at = Date.now()) {
+  const def = formWindowDefs[kind],
+    archived = !!s.get("seasons", season)?.archived,
+    manualOpen = setting(s, def.switchKey, season, "0") === "1",
+    opensAt = setting(s, def.opensKey, season, ""),
+    deadline = setting(s, def.deadlineKey, season, ""),
+    opens = parseConfiguredDate(opensAt),
+    closes = parseConfiguredDate(deadline, { endOfDay: true });
+  let state = "open",
+    message = "";
+  if (archived) {
+    state = "archived";
+    message = `As ${def.label} estão fechadas: a temporada está arquivada.`;
+  } else if (!manualOpen) {
+    state = "manual_closed";
+    message =
+      opens && at < opens
+        ? `As ${def.label} abrem em ${formatDateTimePtBr(opens)}.`
+        : `As ${def.label} estão fechadas no momento.`;
+  } else if (opens && at < opens) {
+    state = "not_yet_open";
+    message = `As ${def.label} abrem em ${formatDateTimePtBr(opens)}.`;
+  } else if (closes && at > closes) {
+    state = "deadline_passed";
+    message = `O prazo das ${def.label} terminou em ${formatDateTimePtBr(closes)}.`;
+  } else if (closes) {
+    message = `As ${def.label} ficam abertas até ${formatDateTimePtBr(closes)}.`;
+  }
+  return {
+    kind,
+    label: def.label,
+    manual_open: manualOpen,
+    opens_at: opensAt,
+    deadline,
+    open: state === "open",
+    state,
+    message,
+  };
+}
+export function formWindows(s, season, at = Date.now()) {
+  return Object.fromEntries(
+    Object.keys(formWindowDefs).map((kind) => [
+      kind,
+      formWindow(s, season, kind, at),
+    ]),
+  );
+}
+// Valida abertura < prazo com os valores propostos, antes de gravar.
+export function validateFormWindowPairs(s, season, overrides = {}) {
+  for (const def of Object.values(formWindowDefs)) {
+    const opensRaw =
+        overrides[def.opensKey] ?? setting(s, def.opensKey, season, ""),
+      deadlineRaw =
+        overrides[def.deadlineKey] ?? setting(s, def.deadlineKey, season, ""),
+      opens = parseConfiguredDate(opensRaw),
+      closes = parseConfiguredDate(deadlineRaw, { endOfDay: true });
+    if ((opensRaw && opens === null) || (deadlineRaw && closes === null))
+      fail("Confira as datas e prazos informados.");
+    if (opens && closes && opens >= closes)
+      fail("A abertura precisa ser antes do prazo final.");
+  }
 }
 export const defaultWristbandTemplate =
   "Olá, {RESPONSAVEL}! A autorização de {ALUNO} ({ESCOLA} · {TURMA}) foi confirmada. As pulseiras gratuitas do aluno, do pai e da mãe já estão liberadas para retirada em {LOCAL}. Horário: {HORARIO}. Prazo: {PRAZO}. Se o prazo passar, as pulseiras dos pais passam a ser pagas.";
@@ -118,7 +267,7 @@ export const messageTemplates = {
   pre_registration_message_template:
     "Oi, {ALUNO}! A gente fez a sua foto na escola ({ESCOLA} · {TURMA}) e esse já foi o seu pré-cadastro na formatura, que é gratuita. Pra completar o seu cadastro, clique aqui: {LINK}",
   student_completed_message_template:
-    "Pronto, {ALUNO}! Seu cadastro na formatura foi concluído. Agora falta só o seu responsável autorizar a sua participação — já mandamos a mensagem pra ele.",
+    "Pronto, {ALUNO}! Seu cadastro na formatura foi concluído. Agora falta só o seu responsável autorizar a sua participação — a equipe enviará a mensagem pra ele.",
   guardian_authorization_message_template:
     "Olá, {RESPONSAVEL}! {ALUNO} ({ESCOLA} · {TURMA}) fez a inscrição na formatura, que é gratuita. Pra validar a inscrição, você precisa preencher a autorização aqui: {LINK}",
   authorization_confirmed_message_template:
@@ -126,10 +275,26 @@ export const messageTemplates = {
   pre_registration_guardian_message_template:
     "Olá! Aqui é da equipe Se Ligue, sobre a formatura de {ALUNO} ({ESCOLA} · {TURMA}), que é gratuita. Fizemos a foto dele(a) na escola e esse já foi o pré-cadastro. Pra completar o cadastro, é só abrir este link (ou encaminhar pro aluno): {LINK}",
 };
-export function wristbandConfig(s, season) {
+// Endereço dos links das mensagens: o da temporada, se preenchido; senão o
+// endereço do sistema (salvo nas configurações ou PUBLIC_URL do servidor) —
+// um endereço só, sem obrigar a repetir o mesmo domínio em dois lugares.
+// Vazio em todos: mensagem com link fica pendente de configuração, nunca
+// sai com link relativo quebrado.
+export function publicBaseUrl(s, season, fallback = "") {
+  const base =
+    clean(setting(s, "public_base_url", season, ""), 500) ||
+    clean(s.setting("public_url", ""), 500) ||
+    clean(fallback, 500);
+  return base.replace(/\/+$/, "");
+}
+export function wristbandConfig(s, season, fallbackBase = "") {
+  const effective = publicBaseUrl(s, season, fallbackBase);
   return {
     ...publicConfig(s, season),
     public_base_url: setting(s, "public_base_url", season, ""),
+    effective_public_base_url: effective,
+    public_base_url_configured: !!effective,
+    whatsapp_provider_configured: whatsappProviderConfigured(),
     ...Object.fromEntries(
       Object.entries(messageTemplates).map(([key, fallback]) => [
         key,
@@ -139,23 +304,39 @@ export function wristbandConfig(s, season) {
   };
 }
 export function renderTemplate(template, values) {
-  return Object.entries(values).reduce(
-    (text, [key, value]) => text.replaceAll("{" + key + "}", value ?? ""),
+  const text = Object.entries(values).reduce(
+    (out, [key, value]) => out.replaceAll("{" + key + "}", value ?? ""),
     template,
   );
+  // Sem buracos quando uma variável vem vazia: some o trecho rotulado
+  // ("Horário: . Prazo: .") e o parêntese vazio ("( · )").
+  return text
+    .replace(/\(\s*·\s*\)/g, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\b(Horário|Prazo|Local|Data|Link|Endereço):\s*(?=[.\n]|$)/g, "")
+    .replace(/\s+em\s*\./g, ".")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/\.\s*\./g, ".")
+    .replace(/\.{2,}/g, ".")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 }
-export function publicLink(s, season, path) {
-  const base = clean(setting(s, "public_base_url", season, ""), 500).replace(/\/$/, "");
+export function publicLink(s, season, path, fallbackBase = "") {
+  const base = publicBaseUrl(s, season, fallbackBase);
   return (base ? base + "/" : "") + path;
 }
 // Fila única de WhatsApp. Provedor oficial ainda não configurado (pausado até
 // 10/01/2027): tudo fica "queued"/"missing_phone", nada é enviado de verdade.
-// Idempotente por dedupe_key.
-export function queueWhatsapp(s, ctx, { event, student_id = null, pre_registration_id = null, to = "", body, template = event, variables = {}, dedupe_key }) {
+// Mensagem com link sem endereço público configurado fica
+// "pending_configuration" (sinalizada na fila/home), nunca "queued" com link
+// relativo quebrado. Idempotente por dedupe_key.
+export function queueWhatsapp(s, ctx, { event, student_id = null, pre_registration_id = null, to = "", body, template = event, variables = {}, dedupe_key, requires_public_base_url = false }) {
   const existing = s
     .all("whatsapp_queue")
     .find((v) => v.dedupe_key === dedupe_key && !v.cancelled_at);
   if (existing) return existing;
+  const missingBase =
+    requires_public_base_url && !publicBaseUrl(s, ctx.season, ctx.publicUrl);
   return s.add("whatsapp_queue", {
     season: ctx.season,
     event,
@@ -165,12 +346,56 @@ export function queueWhatsapp(s, ctx, { event, student_id = null, pre_registrati
     template,
     body,
     variables,
-    status: to ? "queued" : "missing_phone",
+    status: !to
+      ? "missing_phone"
+      : missingBase
+        ? "pending_configuration"
+        : "queued",
+    configuration_issue: missingBase ? "public_base_url_missing" : "",
     provider: "not_configured",
     dedupe_key,
     attempts: 0,
     created_at: now(),
   });
+}
+// Aviso ao responsável pedindo a autorização — mesmo caminho na inscrição
+// direta pelo site e na conclusão pela plaquinha (dedupe por aluno, então os
+// dois caminhos nunca duplicam a mensagem).
+export function queueGuardianAuthorizationWhatsapp(s, ctx, student, { pre_registration_id = null, code = "" } = {}) {
+  const config = wristbandConfig(s, ctx.season, ctx.publicUrl),
+    cl = s.get("classes", student.class_id),
+    sc = cl ? s.get("schools", cl.school_id) : null,
+    linkPath = `autorizacao?season=${ctx.season}`,
+    link = publicLink(s, ctx.season, linkPath, ctx.publicUrl),
+    template = config.guardian_authorization_message_template;
+  const message = queueWhatsapp(s, ctx, {
+    event: "guardian_authorization",
+    student_id: student.id,
+    pre_registration_id,
+    to: student.guardian_whatsapp || "",
+    body: renderTemplate(template, {
+      ALUNO: student.name || "",
+      RESPONSAVEL: student.guardian_name || "responsável",
+      ESCOLA: sc?.name || "",
+      TURMA: cl?.name || "",
+      CODIGO: code,
+      LINK: link,
+      ANO: String(ctx.season),
+    }),
+    template: "guardian_authorization_message_template",
+    variables: {
+      aluno: student.name || "",
+      responsavel: student.guardian_name || "",
+      escola: sc?.name || "",
+      turma: cl?.name || "",
+      codigo: code,
+      link,
+      link_path: linkPath,
+    },
+    dedupe_key: `guardian_authorization:${ctx.season}:student:${student.id}`,
+    requires_public_base_url: template.includes("{LINK}"),
+  });
+  return { message, link };
 }
 export function wristbandMessage(s, season, student, config = wristbandConfig(s, season)) {
   const cl = s.get("classes", student.class_id),
@@ -182,13 +407,12 @@ export function wristbandMessage(s, season, student, config = wristbandConfig(s,
       TURMA: cl?.name || "",
       LOCAL: config.wristband_pickup_location || "",
       HORARIO: config.wristband_pickup_hours || "",
-      PRAZO: config.wristband_pickup_deadline || "",
+      PRAZO: config.wristband_pickup_deadline
+        ? formatDateTimePtBr(config.wristband_pickup_deadline)
+        : "",
       ANO: String(season),
     };
-  return Object.entries(values).reduce(
-    (text, [key, value]) => text.replaceAll("{" + key + "}", value),
-    config.wristband_message_template,
-  );
+  return renderTemplate(config.wristband_message_template, values);
 }
 export function queueWristbandWhatsapp(s, ctx, student, { resend = false } = {}) {
   const config = wristbandConfig(s, ctx.season),
@@ -210,6 +434,7 @@ export function queueWristbandWhatsapp(s, ctx, student, { resend = false } = {})
         ...existing,
         body,
         status,
+        configuration_issue: "",
         to,
         updated_at: now(),
       });
@@ -232,17 +457,80 @@ export function queueWristbandWhatsapp(s, ctx, student, { resend = false } = {})
       prazo: config.wristband_pickup_deadline,
     },
     status,
+    configuration_issue: configured ? "" : "wristband_pickup_location_missing",
     provider: "not_configured",
     dedupe_key: resend ? dedupe_key + ":resend:" + token().slice(0, 16) : dedupe_key,
     attempts: 0,
     created_at: now(),
   });
 }
+const queueTemplateKeys = {
+  pre_registration: "pre_registration_message_template",
+  student_completed: "student_completed_message_template",
+  guardian_authorization: "guardian_authorization_message_template",
+  authorization_confirmed: "authorization_confirmed_message_template",
+  wristband_pickup: "wristband_message_template",
+};
+// Quando a configuração que faltava é salva (endereço público ou local de
+// retirada), as mensagens pendentes são regeradas com os dados atuais e
+// voltam pra fila — sem precisar reenviar uma a uma.
+export function activatePendingWhatsapp(s, fallbackBase = "") {
+  let changed = 0;
+  for (const row of s
+    .all("whatsapp_queue")
+    .filter((v) => v.status === "pending_configuration" && !v.cancelled_at)) {
+    const config = wristbandConfig(s, row.season, fallbackBase);
+    if (row.event === "wristband_pickup") {
+      if (!config.wristband_pickup_location) continue;
+      const st = s.get("students", row.student_id);
+      if (!st) continue;
+      s.put("whatsapp_queue", row.id, {
+        ...row,
+        body: wristbandMessage(s, row.season, st, config),
+        status: row.to ? "queued" : "missing_phone",
+        configuration_issue: "",
+        updated_at: now(),
+      });
+      changed++;
+      continue;
+    }
+    if (!config.public_base_url_configured) continue;
+    const variables = row.variables || {},
+      linkPath = variables.link_path || "",
+      link = linkPath
+        ? publicLink(s, row.season, linkPath, fallbackBase)
+        : variables.link || "",
+      templateKey =
+        row.template && messageTemplates[row.template]
+          ? row.template
+          : queueTemplateKeys[row.event],
+      template = templateKey ? config[templateKey] : "";
+    if (!template) continue;
+    s.put("whatsapp_queue", row.id, {
+      ...row,
+      body: renderTemplate(template, {
+        ALUNO: variables.aluno || "",
+        RESPONSAVEL: variables.responsavel || "responsável",
+        ESCOLA: variables.escola || "",
+        TURMA: variables.turma || "",
+        CODIGO: variables.codigo || "",
+        LINK: link,
+        ANO: String(row.season),
+      }),
+      variables: { ...variables, link },
+      status: row.to ? "queued" : "missing_phone",
+      configuration_issue: "",
+      updated_at: now(),
+    });
+    changed++;
+  }
+  return changed;
+}
 export function wristbandView(s, ctx, row) {
   if (!row) return null;
   const config = wristbandConfig(s, ctx.season),
     deadline = row.pickup_deadline || config.wristband_pickup_deadline || "",
-    expired = !!deadline && Date.parse(deadline) < Date.now();
+    expired = !!deadline && (parseConfiguredDate(deadline, { endOfDay: true }) ?? Infinity) < Date.now();
   const holders = (row.holders || []).map((h) => ({
     ...h,
     payment_due: !!(
@@ -333,6 +621,22 @@ export const scoped = (s, kind, id, ctx) => {
     fail("Registro não encontrado nesta temporada.", 404);
   return r;
 };
+// Busca por WhatsApp sem DDD (ou sem o 55) acha pelo sufixo do número.
+export function phoneMatchesSearch(stored, queryDigits) {
+  const normalize = (v) => {
+    const digits = String(v ?? "").replace(/\D/g, "");
+    return digits.length > 11 && digits.startsWith("55")
+      ? digits.slice(2)
+      : digits;
+  };
+  const phoneDigits = normalize(stored),
+    query = normalize(queryDigits);
+  return (
+    query.length >= 3 &&
+    !!phoneDigits &&
+    (phoneDigits.endsWith(query) || phoneDigits.includes(query))
+  );
+}
 export function listRows(s, kind, ctx, q = {}) {
   requireUser(ctx, kind === "contracts" ? "photos" : kind);
   if (kind === "contracts" && q.payment && !can(ctx.user, "finance"))
@@ -363,15 +667,20 @@ export function listRows(s, kind, ctx, q = {}) {
         v.link_status === q.link_status ||
         (q.link_status === "confirmed" && !v.link_status && v.student_id)) &&
       (!search ||
-        [v.name, v.student_name, v.guardian, v.notes].some((x) =>
-          fold(x).includes(search),
-        ) ||
-        (digits.length >= 3 &&
-          [v.whatsapp, s.get("students", v.student_id)?.whatsapp].some((x) =>
-            String(x ?? "")
-              .replace(/\D/g, "")
-              .includes(digits),
-          ))),
+        [
+          v.name,
+          v.student_name,
+          v.guardian,
+          v.guardian_name,
+          s.get("students", v.student_id)?.guardian_name,
+          v.notes,
+        ].some((x) => fold(x).includes(search)) ||
+        [
+          v.whatsapp,
+          v.guardian_whatsapp,
+          s.get("students", v.student_id)?.whatsapp,
+          s.get("students", v.student_id)?.guardian_whatsapp,
+        ].some((x) => phoneMatchesSearch(x, digits))),
   );
   const sort = [
       "name",
@@ -425,6 +734,7 @@ export const group = (s) => ({
 });
 export function catalog(s, ctx) {
   const archived = !!s.get("seasons", ctx.season)?.archived,
+    windows = formWindows(s, ctx.season),
     schools = s.all("schools").filter((v) => ctx.user || !Number(v.hidden));
   return {
     schools,
@@ -442,14 +752,13 @@ export function catalog(s, ctx) {
     season_archived: archived,
     permissions: ctx.user ? roles[ctx.user.role] || [] : [],
     roles: Object.keys(roles),
-    registration_open:
-      !archived && setting(s, "registration_open", ctx.season, "0") === "1",
-    authorization_open:
-      !archived && setting(s, "authorization_open", ctx.season, "0") === "1",
-    contracts_open:
-      !archived && setting(s, "contracts_open", ctx.season, "0") === "1",
-    guests_open:
-      !archived && setting(s, "guests_open", ctx.season, "0") === "1",
+    // *_open já é o estado efetivo: interruptor manual + abertura/prazo.
+    registration_open: windows.registration.open,
+    authorization_open: windows.authorization.open,
+    contracts_open: windows.contracts.open,
+    guests_open: windows.guests.open,
+    form_windows: windows,
+    whatsapp_provider_configured: whatsappProviderConfigured(),
     authorization_terms: setting(s, "authorization_terms", ctx.season, ""),
     contract_terms: setting(s, "contract_terms", ctx.season, ""),
     guest_price: setting(s, "guest_price", ctx.season, "0"),
@@ -471,14 +780,27 @@ function address(d) {
     },
   );
 }
-export function submittedAddress(student, d) {
+const addressKeys = ["street", "number", "district", "city", "state"];
+export const hasCompleteAddress = (row) =>
+  ["street", "number", "district", "city"].every((k) =>
+    String(row?.[k] || "").trim(),
+  );
+export function submittedAddress(student, d, fallback = {}) {
   if (bool(d.use_registered_address)) {
+    // Reaproveita o endereço já cadastrado (inscrição; na contratação, a
+    // autorização também serve de fonte). Se não houver endereço completo
+    // cadastrado, o erro manda preencher os campos visíveis — nunca aponta
+    // para campo escondido atrás do "usar endereço cadastrado".
     const picked = Object.fromEntries(
-      ["street", "number", "district", "city", "state"].map((k) => [
+      addressKeys.map((k) => [
         k,
-        clean(student?.[k], 190, k !== "state"),
+        clean(String(student?.[k] || "").trim() || fallback?.[k], 190),
       ]),
     );
+    if (!hasCompleteAddress(picked))
+      fail(
+        "Não encontramos um endereço completo já cadastrado para este aluno. Desmarque “usar o endereço informado na inscrição” e preencha o endereço nesta tela.",
+      );
     return {
       ...picked,
       address: [picked.street, picked.number, picked.district, picked.city]
@@ -486,12 +808,17 @@ export function submittedAddress(student, d) {
         .join(", "),
     };
   }
-  return Object.fromEntries(
-    ["street", "number", "district", "city", "state"].map((k) => [
-      k,
-      clean(d[k], 190, k !== "state"),
-    ]),
+  const picked = Object.fromEntries(
+    addressKeys.map((k) => [k, clean(d[k], 190)]),
   );
+  if (!hasCompleteAddress(picked))
+    fail("Preencha o endereço completo: rua, número, bairro e cidade.");
+  return {
+    ...picked,
+    address: [picked.street, picked.number, picked.district, picked.city]
+      .filter(Boolean)
+      .join(", "),
+  };
 }
 export function duplicatePhone(s, ctx, v, except = 0) {
   let p;
@@ -524,7 +851,8 @@ function classValid(s, classId, schoolId, publicOnly = false) {
 export function saveStudent(s, ctx, d, privateMode) {
   if (privateMode) requireUser(ctx, "students", true);
   else {
-    if (!catalog(s, ctx).registration_open) fail("Inscrições encerradas.");
+    const window = formWindow(s, ctx.season, "registration");
+    if (!window.open) fail(window.message || "Inscrições encerradas.");
     if (!bool(d.data_consent))
       fail("Confirme a ciência sobre o uso dos dados.");
   }
@@ -537,7 +865,10 @@ export function saveStudent(s, ctx, d, privateMode) {
     fail(
       "Já existe uma inscrição de " +
         duplicate.name +
-        " com este WhatsApp. Se for você, fique tranquilo: já recebemos sua inscrição.",
+        " com este WhatsApp. " +
+        (privateMode
+          ? "Abra o cadastro existente em vez de criar outro."
+          : "Se for você, fique tranquilo: já recebemos sua inscrição."),
       409,
     );
   const name = clean(d.name, 180, true);
@@ -576,10 +907,52 @@ export function saveStudent(s, ctx, d, privateMode) {
       season: ctx.season,
       token: token(),
     });
+  // Inscrição direta pelo site enfileira o aviso ao responsável igual ao
+  // caminho da plaquinha. Cadastro manual da equipe não enfileira aqui.
+  const guardianNotice =
+    !privateMode && !id
+      ? queueGuardianAuthorizationWhatsapp(s, ctx, saved)
+      : null;
   audit(s, ctx, "aluno_salvo", "students", saved.id);
+  // Cadastro manual pela equipe segue a mesma regra automática da plaquinha:
+  // o Se Ligue enfileira o aviso de autorização ao responsável, sem depender
+  // do aluno encaminhar. Edição só enfileira se ainda não houver aviso.
+  let guardianMessage = null,
+    guardianAlreadyQueued = false;
+  if (privateMode && !acceptedAuthorization(s, saved.id)) {
+    guardianAlreadyQueued = s
+      .all("whatsapp_queue")
+      .some(
+        (v) =>
+          v.season === ctx.season &&
+          v.event === "guardian_authorization" &&
+          v.student_id === saved.id &&
+          !v.cancelled_at,
+      );
+    if (!guardianAlreadyQueued)
+      guardianMessage = queueGuardianAuthorizationWhatsapp(s, ctx, saved).message;
+  }
+  const teamMessage = privateMode
+    ? (id
+        ? `Dados de ${saved.name} atualizados pela equipe.`
+        : `Aluno cadastrado pela equipe: ${saved.name}.`) +
+      (guardianMessage
+        ? ` Aviso de autorização enfileirado para ${saved.guardian_name} (${saved.guardian_whatsapp}) — está na fila de WhatsApp, ainda não foi enviado.`
+        : guardianAlreadyQueued
+          ? " O aviso de autorização ao responsável já estava na fila; nenhum aviso novo foi enfileirado."
+          : " O responsável já autorizou; nenhum aviso novo foi enfileirado.")
+    : "Inscrição recebida.";
   return {
     id: saved.id,
-    message: "Inscrição recebida.",
+    message: teamMessage,
+    whatsapp_guardian_status:
+      guardianMessage?.status ||
+      guardianNotice?.message.status ||
+      (guardianAlreadyQueued ? "already_queued" : ""),
+    guardian_name: saved.guardian_name,
+    guardian_whatsapp: saved.guardian_whatsapp,
+    authorization_link: guardianNotice?.link || "",
+    whatsapp_provider_configured: whatsappProviderConfigured(),
     group: group(
       setting(
         s,

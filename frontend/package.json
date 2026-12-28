@@ -7,7 +7,7 @@
     "dev": "vite build --watch",
     "build": "vite build && node tools/pdf-assets.mjs",
     "check": "tsc --noEmit && node tools/check-dialogs.mjs && node tools/check-design.mjs",
-    "test": "node --import tsx tests/workflows.tsx && node --import tsx tests/native-modules.tsx && node --import tsx tests/photos.tsx && node --import tsx tests/remaining.tsx && node --import tsx tests/organization.tsx && node --import tsx tests/study.ts && node --import tsx tests/study-ui.tsx && node --import tsx tests/study-import.ts && node --import tsx tests/study-bank-ui.tsx && node --import tsx tests/fejef.tsx && node --import tsx tests/calendar.ts && node --import tsx tests/calendar-ui.tsx && node --import tsx tests/student-phone.tsx && node --import tsx tests/student-summary.tsx && node --import tsx tests/compact-schools.tsx && node --import tsx tests/school-analytics.tsx && node --import tsx tests/panel-polish.tsx && node --import tsx tests/panel-experience.tsx && node --import tsx tests/school-workspace.tsx && node --import tsx tests/school-followup.tsx && node --import tsx tests/school-evolution.tsx",
+    "test": "node --import tsx tests/workflows.tsx && node --import tsx tests/native-modules.tsx && node --import tsx tests/photos.tsx && node --import tsx tests/remaining.tsx && node --import tsx tests/graduation-ops.tsx && node --import tsx tests/organization.tsx && node --import tsx tests/study.ts && node --import tsx tests/study-ui.tsx && node --import tsx tests/study-import.ts && node --import tsx tests/study-bank-ui.tsx && node --import tsx tests/fejef.tsx && node --import tsx tests/calendar.ts && node --import tsx tests/calendar-ui.tsx && node --import tsx tests/student-phone.tsx && node --import tsx tests/student-summary.tsx && node --import tsx tests/compact-schools.tsx && node --import tsx tests/school-analytics.tsx && node --import tsx tests/panel-polish.tsx && node --import tsx tests/panel-experience.tsx && node --import tsx tests/school-workspace.tsx && node --import tsx tests/school-followup.tsx && node --import tsx tests/school-evolution.tsx",
     "test:pdf": "node --import tsx tests/study-pdf.ts",
     "format": "prettier --write src tests",
     "format:check": "prettier --check src tests",
@@ -15,7 +15,8 @@
     "test:design": "node --import tsx tests/design-system.tsx && node --import tsx tests/design-audit.tsx",
     "audit:design": "node tools/audit-design.mjs",
     "test:tables": "node --import tsx tests/table-actions.tsx",
-    "test:home": "node --import tsx tests/home-editorial.tsx"
+    "test:home": "node --import tsx tests/home-editorial.tsx",
+    "test:guardian": "node --import tsx tests/guardian-photos.tsx"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.1.0",

@@ -20,6 +20,7 @@ export function GraduationPublic() {
       prepare: 'Tenha seu WhatsApp, endereço, escola, turma e contato do responsável.',
       body: 'Cadastre o aluno, seu responsável, escola e turma para organizar a participação.',
       href: 'inscricao',
+      windowKind: 'registration',
       open: cat.registration_open,
     },
     {
@@ -29,6 +30,7 @@ export function GraduationPublic() {
       prepare: 'O aluno precisa estar inscrito. Tenha os dados dele e seus dados em mãos.',
       body: 'Confira as condições e registre a autorização de participação.',
       href: 'autorizacao',
+      windowKind: 'authorization',
       open: cat.authorization_open,
     },
     {
@@ -38,6 +40,7 @@ export function GraduationPublic() {
       prepare: 'Contratação separada da inscrição. Confira valores e condições.',
       body: 'Conheça as opções, os valores e as condições antes de contratar.',
       href: 'contratacao',
+      windowKind: 'contracts',
       open: cat.contracts_open,
     },
     {
@@ -47,6 +50,7 @@ export function GraduationPublic() {
       prepare: 'Primeiro, identifique o aluno. Depois informe os convidados.',
       body: 'Encontre o aluno e informe seus convidados conforme as orientações da equipe.',
       href: 'convidados-publico',
+      windowKind: 'guests',
       open: cat.guests_open,
     },
   ];
@@ -79,17 +83,26 @@ export function GraduationPublic() {
           Fotos e convites extras são opcionais. As pulseiras do aluno, do pai e da mãe são
           liberadas depois que o responsável autoriza a participação.
         </p>
-        {(cfg.registration_deadline || cfg.authorization_deadline || helpWhatsapp) && (
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {cfg.registration_deadline && <span>Inscrições até {new Date(cfg.registration_deadline).toLocaleString('pt-BR')}</span>}
-            {cfg.authorization_deadline && <span>Autorizações até {new Date(cfg.authorization_deadline).toLocaleString('pt-BR')}</span>}
-            {helpWhatsapp && (
-              <a className="font-medium text-emerald-800 underline" target="_blank" rel="noopener" href={'https://wa.me/' + (helpWhatsapp.length <= 11 ? '55' : '') + helpWhatsapp}>
-                Ajuda pelo WhatsApp
-              </a>
-            )}
-          </div>
-        )}
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          {cfg.registration_deadline ? (
+            <span>Inscrições até {new Date(cfg.registration_deadline).toLocaleString('pt-BR')}</span>
+          ) : (
+            <span>Prazo de inscrição ainda não informado nesta página.</span>
+          )}
+          {cfg.authorization_deadline && (
+            <span>Autorizações até {new Date(cfg.authorization_deadline).toLocaleString('pt-BR')}</span>
+          )}
+          {helpWhatsapp ? (
+            <a className="font-medium text-emerald-800 underline" target="_blank" rel="noopener" href={'https://wa.me/' + (helpWhatsapp.length <= 11 ? '55' : '') + helpWhatsapp}>
+              Ajuda pelo WhatsApp
+            </a>
+          ) : (
+            <span>
+              WhatsApp de ajuda ainda não informado aqui; em caso de dúvida, procure a equipe da
+              formatura na escola.
+            </span>
+          )}
+        </div>
       </section>
       <section
         className="public-steps space-y-5"
@@ -99,7 +112,7 @@ export function GraduationPublic() {
         <span className="site-eyebrow">ESCOLHA O QUE PRECISA FAZER</span>
         <h2>Quem está acessando?</h2>
         <div className="graduation-paths sl-journey-paths">
-          {primaryPaths.map(({ Icon, title, body, prepare, action, href, open }) => (
+          {primaryPaths.map(({ Icon, title, body, prepare, action, href, open, windowKind }) => (
             <article key={href} data-public-block={href}>
               <Icon className="h-7 w-7" aria-hidden />
               <h3>{title}</h3>
@@ -107,7 +120,10 @@ export function GraduationPublic() {
               <p className="sl-journey-prepare">{prepare}</p>
               {open !== undefined && open !== null && !catalog.loading && !catalog.error && (
                 <span className="graduation-state">
-                  {open ? 'Formulário aberto' : 'Envios fechados no momento'}
+                  {open
+                    ? cat.form_windows?.[windowKind]?.message || 'Formulário aberto'
+                    : cat.form_windows?.[windowKind]?.message ||
+                      'Envios fechados no momento'}
                 </span>
               )}
               <a className="site-text-link" href={href}>

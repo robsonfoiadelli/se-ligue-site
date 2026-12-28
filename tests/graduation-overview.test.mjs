@@ -96,6 +96,8 @@ test("visão geral respeita temporada, permissões, alunos distintos, pendência
     missing_phone: 1,
     failed: 1,
     sent: 1,
+    public_base_url_configured: false,
+    whatsapp_provider_configured: false,
   });
   assert.equal(d.home.photos.contracts, 1);
   assert.equal(d.home.photos.awaiting_contract, 0);

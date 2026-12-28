@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 import { add, handlers } from "./api.mjs";
 import { fail, clean, phone, now, token, requireUser } from "./security.mjs";
-import { catalog, scoped, enrich, setting, bool, paginate, acceptedAuthorization, ensureWristbands, wristbandView, wristbandConfig } from "./domain.mjs";
+import { catalog, scoped, enrich, setting, bool, paginate, acceptedAuthorization, ensureWristbands, wristbandView, wristbandConfig, formatDateTimePtBr } from "./domain.mjs";
 export function freeTickets(s, c, st) {
   const auth = acceptedAuthorization(s, st.id);
   if (!auth)
@@ -24,9 +24,9 @@ export function freeTickets(s, c, st) {
         ? "Pulseiras gratuitas liberadas para retirada em " +
           config.wristband_pickup_location +
           (config.wristband_pickup_deadline
-            ? ". Prazo: " + config.wristband_pickup_deadline + "."
+            ? ". Prazo: " + formatDateTimePtBr(config.wristband_pickup_deadline) + "."
             : ".")
-        : "Pulseiras gratuitas liberadas. TODO da equipe: configurar o local de retirada para avisar a família.",
+        : "Pulseiras gratuitas liberadas. Falta configurar o local de retirada para avisar a família pelo WhatsApp.",
     wristbands: view,
     pickup_location: config.wristband_pickup_location,
     pickup_hours: config.wristband_pickup_hours,

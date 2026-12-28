@@ -232,14 +232,227 @@ export function LegalConsent({ action, image = false }: any) {
           )}
         </>
       ) : (
-        <p>
-          Os documentos desta área estão sendo preparados. Este envio não autoriza divulgação
-          promocional de imagem.
-        </p>
+        // Sem documento publicado não há pergunta de imagem nesta tela;
+        // texto sobre imagem só aparece junto da pergunta correspondente.
+        <p>Os documentos desta área estão sendo preparados pela equipe.</p>
       )}
     </aside>
   );
 }
+
+export function CpfField() {
+  return (
+    <Field
+      label="CPF do responsável"
+      name="cpf"
+      inputMode="numeric"
+      maxLength={14}
+      placeholder="000.000.000-00"
+      onInput={(e: any) => {
+        e.target.value = e.target.value
+          .replace(/\D/g, '')
+          .slice(0, 11)
+          .replace(/(\d{3})(\d)/, '$1.$2')
+          .replace(/(\d{3})(\d)/, '$1.$2')
+          .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+      }}
+    />
+  );
+}
+// Condições de aceite: sem texto publicado não existe caixa vazia nem
+// "li e aceito" — a etapa mostra só o aviso e a declaração do responsável.
+export function AcceptanceConditions({ terms }: any) {
+  const text = String(terms || '').trim();
+  if (!text)
+    return (
+      <p className="rounded-xl border bg-slate-50 p-4 text-sm">
+        A equipe ainda não publicou condições específicas para esta etapa nesta página. Confira
+        os dados acima e, se tiver qualquer dúvida, fale com a equipe antes de enviar.
+      </p>
+    );
+  return (
+    <>
+      <p className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border p-4 text-sm">
+        {text}
+      </p>
+      <label className="flex gap-3 text-sm">
+        <input type="checkbox" name="consent" value="1" required />
+        Li e aceito as condições apresentadas.
+      </label>
+    </>
+  );
+}
+export const formatBalanceDue = (value: string) =>
+  value
+    ? new Date(
+        /^\d{4}-\d{2}-\d{2}$/.test(value) ? value + 'T12:00:00' : value,
+      ).toLocaleDateString('pt-BR')
+    : '';
+// Como/quando pagar usando só a configuração existente (entrada/saldo do
+// pacote e vencimento padrão do saldo). Enviar o formulário não é pagar.
+export function PaymentHow({ pkg, balanceDue }: any) {
+  const due = formatBalanceDue(balanceDue || '');
+  return (
+    <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
+      <p className="font-semibold">Como funciona o pagamento</p>
+      {pkg ? (
+        <p>
+          {pkg.name}: total de {money(pkg.price)}, sendo entrada de {money(pkg.entry_amount)} e
+          saldo de {money(Math.max(0, Number(pkg.price) - Number(pkg.entry_amount)))}
+          {due ? `, com vencimento do saldo em ${due}` : ''}.
+        </p>
+      ) : (
+        <p>
+          Cada pacote mostra o valor total, a entrada e o saldo
+          {due ? `, com vencimento do saldo em ${due}` : ''}.
+        </p>
+      )}
+      <p>
+        Enviar este formulário registra a contratação, mas <strong>não é o pagamento</strong>. A
+        equipe vai orientar como pagar a entrada e o saldo e confirmar o recebimento; guarde o
+        comprovante quando pagar.
+      </p>
+    </div>
+  );
+}
+// Link de pré-cadastro já concluído: nada de formulário de novo.
+export function PreRegistrationDone({ pre, help }: any) {
+  return (
+    <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm">
+      <p className="text-base font-semibold">
+        {pre.authorized
+          ? 'Já está tudo feito por aqui.'
+          : 'Cadastro já feito — falta só autorizar.'}
+      </p>
+      <p>
+        {pre.authorized
+          ? `O cadastro de ${pre.name} já foi concluído e a autorização do responsável já foi recebida. Não precisa preencher de novo.`
+          : pre.declined
+            ? `O cadastro de ${pre.name} já foi concluído e a recusa do responsável está registrada. Se a família mudou de ideia, o responsável pode autorizar pela página de autorização.`
+            : `O cadastro de ${pre.name} já foi concluído, não precisa preencher de novo. Agora falta o responsável autorizar a participação.`}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        {!pre.authorized && (
+          <Button asChild>
+            <a href={'autorizacao?season=' + season}>Autorizar participação</a>
+          </Button>
+        )}
+        <Button asChild variant="outline">
+          <a href={'formatura?season=' + season}>Voltar às opções</a>
+        </Button>
+        {help && (
+          <a
+            className="font-medium underline"
+            target="_blank"
+            rel="noopener"
+            href={'https://wa.me/' + (help.length <= 11 ? '55' : '') + help}
+          >
+            Ajuda pelo WhatsApp
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+// "Não autorizo": confirmação antes de registrar, texto respeitoso e caminho
+// de reconsideração pela própria página de autorização.
+export function DeclineAuthorization({ student }: any) {
+  const [open, setOpen] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [done, setDone] = useState(''),
+    [signature, setSignature] = useState(''),
+    [declared, setDeclared] = useState(false);
+  if (!student || student.authorized) return null;
+  if (done || student.declined)
+    return (
+      <div className="space-y-2 rounded-xl border bg-slate-50 p-4 text-sm" role="status">
+        <p className="font-semibold">Recusa registrada.</p>
+        <p>
+          {done ||
+            'O responsável registrou que não autoriza a participação. Sem a autorização, as pulseiras gratuitas e o pacote de fotos não são liberados.'}{' '}
+          Se mudar de ideia, é só preencher a autorização nesta página.
+        </p>
+      </div>
+    );
+  return (
+    <div className="space-y-3 rounded-xl border bg-slate-50 p-4 text-sm">
+      <p className="font-semibold">Não quer autorizar a participação?</p>
+      <p>
+        Sem problema: você pode registrar a recusa para a equipe saber e não ficar cobrando. Sem
+        a autorização, as pulseiras gratuitas e o pacote de fotos não são liberados. Se mudar de
+        ideia depois, dá para voltar a esta página e autorizar.
+      </p>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+        Não autorizo
+      </Button>
+      {open && (
+        <Modal
+          title="Confirmar: não autorizo"
+          description={`Você está registrando que NÃO autoriza a participação de ${student.name} na formatura. A equipe será avisada desta decisão.`}
+          open
+          busy={busy}
+          onClose={() => setOpen(false)}
+        >
+          <form
+            className="space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError('');
+              try {
+                const result = await request('decline_authorization', {
+                  student_id: student.id,
+                  use_registered_guardian: '1',
+                  responsible: declared ? '1' : '',
+                  signature,
+                });
+                setDone(result.message);
+                setOpen(false);
+              } catch (err: any) {
+                setError(err.message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Field
+              label="Assinatura: nome completo do responsável"
+              name="decline_signature"
+              value={signature}
+              onChange={(e: any) => setSignature(e.target.value)}
+            />
+            <label className="flex gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="decline_responsible"
+                value="1"
+                required
+                checked={declared}
+                onChange={(e) => setDeclared(e.target.checked)}
+              />
+              Declaro ser responsável pelo aluno e confirmo que não autorizo a participação.
+            </label>
+            {error && <ErrorBox message={error} />}
+            <div className="flex flex-wrap justify-end gap-3">
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+                Voltar, quero pensar
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={busy || !declared || !signature.trim()}
+              >
+                {busy ? 'Registrando…' : 'Confirmar: não autorizo'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 export function StudentPicker({
   catalog,
   event,
@@ -250,6 +463,8 @@ export function StudentPicker({
   student,
   setStudent,
 }: any) {
+  const help =
+    catalog?.public_config?.help_whatsapp || boot.content?.whatsapp || '';
   const [q, setQ] = useState(''),
     query = useDebounce(q),
     result = useQuery(
@@ -353,7 +568,26 @@ export function StudentPicker({
               </button>
             ))
           ) : (
-            <p className="p-3 text-sm">Não encontramos esse aluno. Confira se a escola e a turma estão certas e tente só o primeiro nome. Se continuar sem aparecer, fale com a equipe pelo WhatsApp de ajuda no topo desta página.</p>
+            <p className="p-3 text-sm">
+              Não encontramos esse aluno. Confira se a escola e a turma estão certas e tente só o
+              primeiro nome.{' '}
+              {help ? (
+                <>
+                  Se continuar sem aparecer,{' '}
+                  <a
+                    className="font-medium underline"
+                    target="_blank"
+                    rel="noopener"
+                    href={'https://wa.me/' + (help.length <= 11 ? '55' : '') + help}
+                  >
+                    fale com a equipe pelo WhatsApp de ajuda
+                  </a>
+                  .
+                </>
+              ) : (
+                'Se continuar sem aparecer, procure a equipe da formatura na escola — o aluno pode ainda não estar inscrito.'
+              )}
+            </p>
           )}
         </div>
       ) : null}
@@ -396,21 +630,28 @@ export function PublicNotice({ catalog, page }: any) {
       <p>
         <strong>A formatura é gratuita.</strong> Fotos e convites extras são opcionais.
       </p>
-      {(deadline || help) && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1">
-          {deadline && <span>Prazo desta etapa: {formatPublicDate(deadline)}</span>}
-          {help && (
-            <a
-              className="font-medium underline"
-              target="_blank"
-              rel="noopener"
-              href={'https://wa.me/' + (help.length <= 11 ? '55' : '') + help}
-            >
-              Ajuda pelo WhatsApp
-            </a>
-          )}
-        </p>
-      )}
+      <p className="flex flex-wrap gap-x-4 gap-y-1">
+        {deadline ? (
+          <span>Prazo desta etapa: {formatPublicDate(deadline)}</span>
+        ) : (
+          <span>Prazo desta etapa ainda não informado nesta página.</span>
+        )}
+        {help ? (
+          <a
+            className="font-medium underline"
+            target="_blank"
+            rel="noopener"
+            href={'https://wa.me/' + (help.length <= 11 ? '55' : '') + help}
+          >
+            Ajuda pelo WhatsApp
+          </a>
+        ) : (
+          <span>
+            WhatsApp de ajuda ainda não informado aqui; em caso de dúvida, procure a equipe da
+            formatura na escola.
+          </span>
+        )}
+      </p>
     </div>
   );
 }
@@ -492,9 +733,7 @@ export function PublicForms() {
           result={result}
           onClose={() => setResult(null)}
           nextActions={
-            result.from_pre
-              ? []
-              : boot.page === 'inscricao'
+            boot.page === 'inscricao'
               ? []
               : boot.page === 'autorizacao'
                 ? [
@@ -504,9 +743,11 @@ export function PublicForms() {
                 : [{ href: 'formatura?season=' + season, label: 'Voltar às opções' }]
           }
           shareText={
-            boot.page === 'inscricao' && !result.from_pre
+            boot.page === 'inscricao'
               ? 'Fiz a inscrição para a formatura. Para confirmar, o responsável precisa autorizar aqui: ' +
-                new URL('autorizacao?season=' + season, location.href).href
+                (result.authorization_link?.startsWith('http')
+                  ? result.authorization_link
+                  : new URL('autorizacao?season=' + season, location.href).href)
               : ''
           }
         />
@@ -558,8 +799,15 @@ function PublicSubmission({ onDone }: any) {
         </p>
       </div>
     );
-  const cat = state.data,
-    open = register
+  const cat = state.data;
+  if (preToken && pre && (pre.completed || pre.status === 'completed' || pre.status === 'already_enrolled'))
+    return (
+      <PreRegistrationDone
+        pre={pre}
+        help={cat.public_config?.help_whatsapp || boot.content?.whatsapp || ''}
+      />
+    );
+  const open = register
       ? cat.registration_open
       : guest
         ? cat.guests_open
@@ -586,21 +834,63 @@ function PublicSubmission({ onDone }: any) {
             'convidados-publico': 'guests_deadline',
           }[page]
         ],
-      help = cfg.help_whatsapp || boot.content?.whatsapp || '';
+      help = cfg.help_whatsapp || boot.content?.whatsapp || '',
+      window =
+        cat.form_windows?.[
+          {
+            inscricao: 'registration',
+            autorizacao: 'authorization',
+            contratacao: 'contracts',
+            'convidados-publico': 'guests',
+          }[page]
+        ];
     return (
       <div className="space-y-3 rounded-xl border bg-slate-50 p-5">
         <p><strong>A formatura é gratuita.</strong> Fotos e convites extras são opcionais.</p>
-        <p>O envio deste formulário está fechado no momento.</p>
-        {opens && <p>Abertura prevista: {formatPublicDate(opens)}.</p>}
-        {deadline && <p>Prazo informado: {formatPublicDate(deadline)}.</p>}
-        {help && (
+        <p>
+          {contract && open && !cat.packages.length
+            ? 'A contratação de fotos ainda não está disponível: nenhum pacote ativo no momento.'
+            : window?.message || 'O envio deste formulário está fechado no momento.'}
+        </p>
+        {!opens && !deadline && (
+          <p>A equipe ainda não informou abertura nem prazo desta etapa nesta página.</p>
+        )}
+        {help ? (
           <a className="font-medium underline" target="_blank" rel="noopener" href={'https://wa.me/' + (help.length <= 11 ? '55' : '') + help}>
             Pedir ajuda pelo WhatsApp
           </a>
+        ) : (
+          <p>
+            WhatsApp de ajuda ainda não informado aqui. Em caso de dúvida, procure a equipe da
+            formatura na escola ou{' '}
+            <a className="font-medium underline" href={'formatura?season=' + season}>
+              volte às opções da formatura
+            </a>
+            .
+          </p>
         )}
       </div>
     );
   }
+  // Reaproveitar só vale se o dado existe no cadastro; se não existe, a tela
+  // mostra o campo (nunca erro apontando para campo escondido). Sinalizador
+  // ausente (resposta antiga) mantém o comportamento de reaproveitar.
+  const canReuseGuardian = !student || student.has_registered_guardian !== false,
+    canReuseAddress = !student || student.has_registered_address !== false,
+    effectiveReuseGuardian = reuseGuardian && canReuseGuardian,
+    effectiveReuseAddress = reuseAddress && canReuseAddress,
+    // CPF não fica no cadastro do aluno: na autorização ele é sempre digitado;
+    // na contratação, reaproveita o da autorização quando existe.
+    needsCpf = !contract || !student || student.has_registered_cpf !== true,
+    termsText =
+      boot.legal?.conditions?.[contract ? 'photos' : 'participation'] ||
+      (contract ? cat.contract_terms : cat.authorization_terms) ||
+      '',
+    balanceDue = cat.public_config?.photo_balance_due || boot.photo_balance_due || '',
+    selectedPackage = cat.packages?.find(
+      (x: any) => String(x.id) === String(summary.package_id || ''),
+    ),
+    contractBlocked = contract && student && student.authorized === false;
   const scope = register ? (
     <div className="grid gap-4 sm:grid-cols-2">
       <SelectField
@@ -723,34 +1013,36 @@ function PublicSubmission({ onDone }: any) {
               title: 'Responsável',
               body: (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="flex gap-3 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      name="use_registered_guardian"
-                      value="1"
-                      checked={reuseGuardian}
-                      onChange={(e) => setReuseGuardian(e.target.checked)}
-                    />
-                    Sou o mesmo responsável informado na inscrição. Usar nome e WhatsApp já cadastrados.
-                  </label>
-                  {!reuseGuardian && (
+                  {canReuseGuardian ? (
+                    <label className="flex gap-3 text-sm sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        name="use_registered_guardian"
+                        value="1"
+                        checked={reuseGuardian}
+                        onChange={(e) => setReuseGuardian(e.target.checked)}
+                      />
+                      Sou o mesmo responsável informado na inscrição. Usar nome e WhatsApp já
+                      cadastrados.
+                    </label>
+                  ) : (
+                    <p className="rounded-lg bg-amber-50 p-3 text-sm sm:col-span-2">
+                      Não encontramos nome e WhatsApp do responsável já cadastrados para este
+                      aluno. Preencha os dados abaixo.
+                    </p>
+                  )}
+                  {effectiveReuseGuardian ? (
+                    <>
+                      <p className="rounded-lg bg-slate-50 p-3 text-sm sm:col-span-2">
+                        Nome e WhatsApp serão os já cadastrados na inscrição — não precisa digitar
+                        de novo. Desmarque acima só se o responsável for outra pessoa.
+                      </p>
+                      {needsCpf && <CpfField />}
+                    </>
+                  ) : (
                     <>
                       <Field label="Nome completo do responsável" name="guardian" />
-                  <Field
-                    label="CPF"
-                    name="cpf"
-                    inputMode="numeric"
-                    maxLength={14}
-                    placeholder="000.000.000-00"
-                    onInput={(e: any) => {
-                      e.target.value = e.target.value
-                        .replace(/\D/g, '')
-                        .slice(0, 11)
-                        .replace(/(\d{3})(\d)/, '$1.$2')
-                        .replace(/(\d{3})(\d)/, '$1.$2')
-                        .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-                    }}
-                  />
+                      <CpfField />
                       <PhoneField label="WhatsApp" name="whatsapp" />
                       <Field label="E-mail" name="email" type="email" required={false} />
                     </>
@@ -774,17 +1066,24 @@ function PublicSubmission({ onDone }: any) {
               <Address />
             ) : (
               <div className="space-y-4">
-                <label className="flex gap-3 text-sm">
-                  <input
-                    type="checkbox"
-                    name="use_registered_address"
-                    value="1"
-                    checked={reuseAddress}
-                    onChange={(e) => setReuseAddress(e.target.checked)}
-                  />
-                  Usar o endereço informado na inscrição do aluno.
-                </label>
-                {reuseAddress ? (
+                {canReuseAddress ? (
+                  <label className="flex gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      name="use_registered_address"
+                      value="1"
+                      checked={reuseAddress}
+                      onChange={(e) => setReuseAddress(e.target.checked)}
+                    />
+                    Usar o endereço informado na inscrição do aluno.
+                  </label>
+                ) : (
+                  <p className="rounded-lg bg-amber-50 p-3 text-sm">
+                    Não encontramos um endereço completo já cadastrado para este aluno. Preencha
+                    o endereço abaixo.
+                  </p>
+                )}
+                {effectiveReuseAddress ? (
                   <p className="rounded-lg bg-slate-50 p-3 text-sm">
                     Não precisa digitar de novo. Desmarque só se o endereço mudou.
                   </p>
@@ -800,7 +1099,9 @@ function PublicSubmission({ onDone }: any) {
           {
             title: 'Pacote de fotos',
             body: (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-4">
+                <PaymentHow pkg={selectedPackage} balanceDue={balanceDue} />
+                <div className="grid gap-4 sm:grid-cols-2">
                 {cat.packages.map((p) => (
                   <label key={p.id} className="space-y-3 rounded-xl border p-4 has-[:checked]:border-sky-600 has-[:checked]:bg-sky-50 has-[:checked]:ring-2 has-[:checked]:ring-sky-200">
                     <input type="radio" name="package_id" value={p.id} required />
@@ -813,6 +1114,7 @@ function PublicSubmission({ onDone }: any) {
                     </p>
                   </label>
                 ))}
+                </div>
               </div>
             ),
           },
@@ -842,6 +1144,17 @@ function PublicSubmission({ onDone }: any) {
                   Responsável: <strong>{summary.guardian_name || summary.guardian}</strong>
                 </li>
               )}
+              {!register && !guest && effectiveReuseGuardian && (
+                <li>
+                  Responsável: <strong>o mesmo da inscrição</strong> (nome e WhatsApp já
+                  cadastrados, sem redigitar)
+                </li>
+              )}
+              {!register && !guest && effectiveReuseAddress && (
+                <li>
+                  Endereço: <strong>o mesmo da inscrição</strong> (já cadastrado, sem redigitar)
+                </li>
+              )}
               {(summary.guardian_whatsapp || summary.whatsapp) && (
                 <li>
                   WhatsApp do responsável:{' '}
@@ -851,18 +1164,20 @@ function PublicSubmission({ onDone }: any) {
                   — é para este número que a equipe vai falar. Confira dígito por dígito.
                 </li>
               )}
-              {contract && summary.package_id && (
+              {contract && selectedPackage && (
                 <li>
-                  Pacote:{' '}
-                  <strong>
-                    {cat.packages.find((x: any) => String(x.id) === String(summary.package_id))
-                      ?.name || '—'}{' '}
-                    ·{' '}
-                    {money(
-                      cat.packages.find((x: any) => String(x.id) === String(summary.package_id))
-                        ?.price || 0,
-                    )}
-                  </strong>
+                  Pacote: <strong>{selectedPackage.name} · {money(selectedPackage.price)}</strong>{' '}
+                  (entrada de {money(selectedPackage.entry_amount)} e saldo de{' '}
+                  {money(
+                    Math.max(
+                      0,
+                      Number(selectedPackage.price) - Number(selectedPackage.entry_amount),
+                    ),
+                  )}
+                  {balanceDue
+                    ? `, com vencimento do saldo em ${formatBalanceDue(balanceDue)}`
+                    : ''}
+                  ). Enviar não é pagar: a equipe orienta como pagar e confirma o recebimento.
                 </li>
               )}
               {guest && (
@@ -888,10 +1203,7 @@ function PublicSubmission({ onDone }: any) {
             </p>
           ) : (
             <>
-              <p className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border p-4 text-sm">
-                {boot.legal?.conditions[contract ? 'photos' : 'participation'] ||
-                  (contract ? cat.contract_terms : cat.authorization_terms)}
-              </p>
+              <AcceptanceConditions terms={termsText} />
               <details className="rounded-lg border p-3 text-sm">
                 <summary className="min-h-11 cursor-pointer font-medium">
                   Adicionar observação (opcional)
@@ -902,10 +1214,6 @@ function PublicSubmission({ onDone }: any) {
               <label className="flex gap-3 text-sm">
                 <input type="checkbox" name="responsible" value="1" required />
                 Declaro ser responsável pelo aluno e confirmo os dados.
-              </label>
-              <label className="flex gap-3 text-sm">
-                <input type="checkbox" name="consent" value="1" required />
-                Li e aceito as condições apresentadas.
               </label>
             </>
           )}
@@ -943,6 +1251,27 @@ function PublicSubmission({ onDone }: any) {
       }}
     >
       <PublicNotice catalog={cat} page={page} />
+      {contractBlocked && (
+        <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm" role="alert">
+          <p>
+            <strong>
+              {student.declined
+                ? 'A autorização deste aluno foi recusada pelo responsável.'
+                : 'Este aluno ainda não tem autorização do responsável.'}
+            </strong>{' '}
+            O pacote de fotos só pode ser contratado depois da autorização da participação.
+          </p>
+          <Button asChild>
+            <a href={'autorizacao?season=' + season}>Autorizar participação primeiro</a>
+          </Button>
+        </div>
+      )}
+      {!register && !guest && !contract && student?.authorized && (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm" role="status">
+          Já recebemos a autorização deste aluno. Não precisa enviar de novo; para contratar fotos,
+          use a página de contratação.
+        </p>
+      )}
       {preToken && pre && (
         <p className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
           <strong>Já preenchemos com os dados da foto na escola.</strong> Confira nome, escola,
@@ -972,7 +1301,11 @@ function PublicSubmission({ onDone }: any) {
         setError('');
         try {
           if (!register && !student) throw Error('Pesquise e selecione o aluno nos resultados.');
-          if (!guest && (register || !reuseAddress)) await checkAddress(f);
+          if (contractBlocked)
+            throw Error(
+              'Para contratar o pacote de fotos, primeiro o responsável precisa autorizar a participação do aluno. Use o botão “Autorizar participação primeiro” no topo desta página e depois volte aqui.',
+            );
+          if (!guest && (register || !effectiveReuseAddress)) await checkAddress(f);
           if (guest)
             f.set(
               'guests',
@@ -985,25 +1318,48 @@ function PublicSubmission({ onDone }: any) {
             );
           if (preToken) f.set('token', preToken);
           const result = await request(preToken ? 'pre_registration_complete' : action, f);
-          if (preToken) {
+          if (register) {
+            // Sucesso honesto: sem provedor de WhatsApp configurado, o aviso
+            // fica na fila da equipe — não dizer que já foi enviado.
             const help = cat.public_config?.help_whatsapp || boot.content?.whatsapp || '',
               who = [result.guardian_name, result.guardian_whatsapp]
                 .filter(Boolean)
-                .join(' · ');
-            result.from_pre = true;
+                .join(' · '),
+              provider =
+                result.whatsapp_provider_configured ??
+                cat.whatsapp_provider_configured ??
+                false;
+            if (preToken) result.from_pre = true;
+            result.next_body = provider
+              ? 'Já avisamos por você: o Se Ligue enviou automaticamente a mensagem de autorização' +
+                (who ? ` para ${who}` : ' para o responsável informado') +
+                '. Você não precisa encaminhar nada — é só aguardar a autorização.'
+              : 'Falta o responsável autorizar. A equipe enviará o aviso de autorização' +
+                (who ? ` para ${who}` : ' para o responsável informado') +
+                ' — ele ainda não foi enviado automaticamente. Para agilizar, você também pode ' +
+                'compartilhar o link de autorização pelo botão abaixo; se não compartilhar, a ' +
+                'equipe envia o aviso mesmo assim.' +
+                (help
+                  ? ` Se o número do responsável estiver errado, fale com a equipe pelo WhatsApp ${help}.`
+                  : ' Se o número do responsável estiver errado, procure a equipe da formatura na escola.');
+          }
+          if (action === 'contract' && result.payment) {
+            const pay = result.payment;
             result.next_body =
-              'Já avisamos por você: o Se Ligue enviou automaticamente a mensagem de autorização' +
-              (who ? ` para ${who}` : ' para o responsável informado') +
-              '. Você não precisa encaminhar nada — é só aguardar a autorização.' +
-              (help
-                ? ` Se o número do responsável estiver errado, fale com a equipe pelo WhatsApp ${help}.`
-                : ' Se o número do responsável estiver errado, fale com a equipe do Se Ligue.');
+              `Contratação registrada — este envio ainda não é o pagamento. Entrada de ${money(pay.entry_amount)} e saldo de ${money(pay.balance)}` +
+              (pay.balance_due
+                ? `, com vencimento do saldo em ${formatBalanceDue(pay.balance_due)}`
+                : '') +
+              '. A equipe vai orientar como pagar e confirmar o recebimento; guarde o comprovante quando pagar.';
           }
           if (action === 'authorize') {
             const w = result.wristbands;
+            const aviso = result.whatsapp_provider_configured
+              ? 'Você também receberá o aviso pelo WhatsApp cadastrado.'
+              : 'A equipe enviará o aviso pelo WhatsApp cadastrado.';
             result.next_body = w?.pickup_location
-              ? `Pulseiras gratuitas liberadas. Retire em ${w.pickup_location}${w.pickup_hours ? ' · ' + w.pickup_hours : ''}${w.pickup_deadline ? ' · prazo: ' + formatPublicDate(w.pickup_deadline) : ''}. Você também receberá o aviso pelo WhatsApp cadastrado.`
-              : 'Pulseiras gratuitas liberadas. A equipe avisará pelo WhatsApp cadastrado onde retirar.';
+              ? `Pulseiras gratuitas liberadas. Retire em ${w.pickup_location}${w.pickup_hours ? ' · ' + w.pickup_hours : ''}${w.pickup_deadline ? ' · prazo: ' + formatPublicDate(w.pickup_deadline) : ''}. ${aviso}`
+              : `Pulseiras gratuitas liberadas. ${aviso} É por ele que a equipe informa onde retirar.`;
           }
           onDone(result);
           return true;
@@ -1014,6 +1370,7 @@ function PublicSubmission({ onDone }: any) {
         }
       }}
       />
+      {!register && !guest && !contract && <DeclineAuthorization student={student} />}
     </div>
   );
 }

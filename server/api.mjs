@@ -37,12 +37,21 @@ import {
   group,
   authorizationAccepted,
   acceptedAuthorization,
+  declinedAuthorization,
   ensureWristbands,
   submittedAddress,
+  hasCompleteAddress,
   publicConfigKeys,
   queueWhatsapp,
   renderTemplate,
   wristbandConfig,
+  formWindow,
+  formWindows,
+  parseConfiguredDate,
+  publicBaseUrl,
+  activatePendingWhatsapp,
+  whatsappProviderConfigured,
+  validateFormWindowPairs,
 } from "./domain.mjs";
 export const handlers = new Map();
 export const add = (names, cap, write, fn) => {
@@ -60,6 +69,7 @@ const pub = new Set([
   "cep_lookup",
   "register",
   "authorize",
+  "decline_authorization",
   "contract",
   "guest_public",
   "fejef_catalog",
@@ -141,7 +151,25 @@ add("search", "", false, (s, c, d) => {
         fold(v.name).includes(fold(d.q)),
     )
     .slice(0, 15)
-    .map((v) => ({ id: v.id, name: v.name }));
+    .map((v) => {
+      // Só sinalizadores (sem expor dado cadastrado): a tela usa para saber
+      // o que dá para reaproveitar, o que precisa mostrar e se a contratação
+      // de fotos já pode acontecer.
+      const auth = acceptedAuthorization(s, v.id);
+      return {
+        id: v.id,
+        name: v.name,
+        authorized: !!auth,
+        declined: !!declinedAuthorization(s, v.id),
+        has_registered_guardian: !!(
+          String(v.guardian_name || "").trim() &&
+          String(v.guardian_whatsapp || "").trim()
+        ),
+        has_registered_address:
+          hasCompleteAddress(v) || hasCompleteAddress(auth),
+        has_registered_cpf: !!String(auth?.cpf || "").trim(),
+      };
+    });
 });
 add("student_phone_check", "", false, (s, c, d) => {
   const r = duplicatePhone(
@@ -220,6 +248,9 @@ add("student_progress", "students", false, (s, c, d) => {
     auth = can(c.user, "authorizations")
       ? acceptedAuthorization(s, st.id)
       : null,
+    declined = can(c.user, "authorizations")
+      ? declinedAuthorization(s, st.id)
+      : null,
     wristband = s
       .all("wristbands")
       .find((v) => v.student_id === st.id && v.season === c.season),
@@ -235,7 +266,9 @@ add("student_progress", "students", false, (s, c, d) => {
         value: can(c.user, "authorizations")
           ? auth
             ? "Recebida"
-            : "Não recebida"
+            : declined
+              ? "Recusada pelo responsável"
+              : "Não recebida"
           : "Sem acesso",
       },
       {
@@ -273,7 +306,15 @@ add("student_progress", "students", false, (s, c, d) => {
   };
 });
 function publicStudent(s, c, d, gate) {
-  if (!catalog(s, c)[gate]) fail("Este formulário está fechado.");
+  const kind = {
+    authorization_open: "authorization",
+    contracts_open: "contracts",
+    guests_open: "guests",
+    registration_open: "registration",
+  }[gate];
+  const window = kind ? formWindow(s, c.season, kind) : null;
+  if (window ? !window.open : !catalog(s, c)[gate])
+    fail(window?.message || "Este formulário está fechado.");
   const st = scoped(s, "students", Number(d.student_id), c);
   if (
     Number(s.get("schools", s.get("classes", st.class_id)?.school_id)?.hidden)
@@ -281,34 +322,58 @@ function publicStudent(s, c, d, gate) {
     fail("Escola indisponível.");
   return st;
 }
+// Responsável reaproveitado ou digitado. Se a tela marcou "mesmo responsável"
+// mas a inscrição não tem nome/WhatsApp, o erro manda preencher os campos
+// visíveis em vez de apontar para campo escondido.
+function guardianData(st, d, fallback = {}) {
+  if (bool(d.use_registered_guardian)) {
+    const guardian = clean(
+        String(fallback.guardian || "").trim() || st.guardian_name,
+        180,
+      ),
+      whatsappRaw = String(fallback.whatsapp || "").trim() || st.guardian_whatsapp;
+    if (!guardian || !String(whatsappRaw || "").trim())
+      fail(
+        "Não encontramos nome e WhatsApp do responsável já cadastrados para este aluno. Desmarque “sou o mesmo responsável informado na inscrição” e preencha nome e WhatsApp nesta tela.",
+      );
+    return { guardian, whatsapp: phone(whatsappRaw) };
+  }
+  return {
+    guardian: clean(d.guardian, 180, true),
+    whatsapp: phone(d.whatsapp),
+  };
+}
 add("authorize", "", true, (s, c, d) => {
-  const st = publicStudent(s, c, d, "authorization_open");
-  if (
-    !bool(d.consent) ||
-    !bool(d.responsible) ||
-    !clean(d.signature, 200, true)
-  )
-    fail("Leia e aceite as condições.");
+  const st = publicStudent(s, c, d, "authorization_open"),
+    terms = setting(s, "authorization_terms", c.season);
+  if (!bool(d.responsible) || !clean(d.signature, 200))
+    fail("Declare ser o responsável e assine com seu nome completo.");
+  // Aceite só é exigido quando há condições publicadas para ler; condição
+  // vazia não vira "li e aceito" de caixa vazia.
+  if (String(terms || "").trim() && !bool(d.consent))
+    fail("Leia e aceite as condições apresentadas.");
   if (acceptedAuthorization(s, st.id))
     fail("Já recebemos a autorização deste aluno.", 409);
-  const reuseGuardian = bool(d.use_registered_guardian);
+  const reuseGuardian = bool(d.use_registered_guardian),
+    { guardian, whatsapp } = guardianData(st, d),
+    cpf = clean(d.cpf, 20);
+  // CPF não existe no cadastro do aluno: o campo fica visível na tela mesmo
+  // reaproveitando responsável/endereço.
+  if (!cpf)
+    fail("Informe o CPF do responsável, no campo CPF da etapa Responsável.");
   const row = s.add("authorizations", {
     student_id: st.id,
     season: c.season,
-    guardian: reuseGuardian
-      ? clean(st.guardian_name, 180, true)
-      : clean(d.guardian, 180, true),
+    guardian,
     ...submittedAddress(st, d),
-    whatsapp: reuseGuardian
-      ? phone(st.guardian_whatsapp)
-      : phone(d.whatsapp),
+    whatsapp,
     email: email(d.email || (reuseGuardian ? st.email : "")),
-    cpf: clean(d.cpf, 20, true),
+    cpf,
     signature: clean(d.signature, 200, true),
     accepted: 1,
     link_status: "confirmed",
     image_consent: bool(d.image_consent) ? 1 : 0,
-    terms: setting(s, "authorization_terms", c.season),
+    terms,
     created_at: now(),
   });
   const released = ensureWristbands(s, c, st);
@@ -325,13 +390,20 @@ add("authorize", "", true, (s, c, d) => {
       TURMA: confirmClass?.name || "",
       ANO: String(c.season),
     }),
-    variables: { aluno: st.name, responsavel: row.guardian || "" },
+    template: "authorization_confirmed_message_template",
+    variables: {
+      aluno: st.name,
+      responsavel: row.guardian || "",
+      escola: confirmClass ? s.get("schools", confirmClass.school_id)?.name || "" : "",
+      turma: confirmClass?.name || "",
+    },
     dedupe_key: "authorization_confirmed:" + c.season + ":" + st.id,
   });
   return ok("Autorização recebida. Pulseiras gratuitas liberadas.", {
     id: row.id,
     wristbands: released?.wristband || null,
     whatsapp_message_status: released?.message?.status || "",
+    whatsapp_provider_configured: whatsappProviderConfigured(),
     group: group(
       setting(
         s,
@@ -341,44 +413,120 @@ add("authorize", "", true, (s, c, d) => {
     ),
   });
 });
+add("decline_authorization", "", true, (s, c, d) => {
+  const st = publicStudent(s, c, d, "authorization_open");
+  if (!bool(d.responsible) || !clean(d.signature, 200))
+    fail("Declare ser o responsável e assine com seu nome completo para registrar a recusa.");
+  if (acceptedAuthorization(s, st.id))
+    fail(
+      "Já recebemos a autorização deste aluno. Para mudar essa decisão, fale com a equipe do Se Ligue.",
+      409,
+    );
+  const existing = declinedAuthorization(s, st.id);
+  if (existing)
+    return ok(
+      "A recusa já estava registrada. Obrigado por avisar — se mudar de ideia, é só voltar a esta página e autorizar.",
+      { id: existing.id, declined: true, already: true },
+    );
+  const reuseGuardian = bool(d.use_registered_guardian);
+  // Quem recusa é quem assina (pode ser outro responsável que não o da
+  // inscrição); o WhatsApp reaproveitado só serve de contato para a equipe.
+  let guardian = clean(d.guardian, 180) || clean(d.signature, 200, true),
+    whatsapp = "";
+  if (String(d.whatsapp || "").trim()) whatsapp = phone(d.whatsapp);
+  else if (reuseGuardian && String(st.guardian_whatsapp || "").trim())
+    whatsapp = phone(st.guardian_whatsapp);
+  const row = s.add("authorizations", {
+    student_id: st.id,
+    season: c.season,
+    guardian,
+    whatsapp,
+    email: "",
+    cpf: "",
+    street: "",
+    number: "",
+    district: "",
+    city: "",
+    state: "",
+    address: "",
+    signature: clean(d.signature, 200, true),
+    accepted: 0,
+    link_status: "declined",
+    image_consent: 0,
+    terms: "",
+    declined_at: now(),
+    created_at: now(),
+  });
+  audit(s, c, "autorizacao_recusada", "students", st.id);
+  return ok(
+    "Recusa registrada. Obrigado por avisar — sem a autorização, as pulseiras gratuitas e o pacote de fotos não são liberados. Se mudar de ideia, é só voltar a esta página e autorizar.",
+    { id: row.id, declined: true },
+  );
+});
 add("contract", "", true, (s, c, d) => {
   const st = publicStudent(s, c, d, "contracts_open"),
-    p = scoped(s, "packages", Number(d.package_id), c);
-  if (!bool(p.active) || !bool(d.consent) || !bool(d.responsible))
-    fail("Escolha o pacote e aceite as condições.");
-  if (s.all("contracts").some((v) => v.student_id === st.id))
+    p = scoped(s, "packages", Number(d.package_id), c),
+    terms = setting(s, "contract_terms", c.season);
+  if (!bool(p.active)) fail("Escolha um pacote de fotos disponível.");
+  // Pacote só depois da autorização do responsável (regra da formatura).
+  const auth = acceptedAuthorization(s, st.id);
+  if (!auth)
+    fail(
+      declinedAuthorization(s, st.id)
+        ? "A autorização deste aluno foi recusada pelo responsável, então o pacote de fotos não pode ser contratado. Se a decisão mudou, primeiro autorize a participação na página de autorização e depois volte aqui."
+        : "Para contratar o pacote de fotos, primeiro o responsável precisa autorizar a participação do aluno na página de autorização. Depois da autorização, volte aqui para contratar.",
+      403,
+    );
+  if (!bool(d.responsible) || !clean(d.signature, 200))
+    fail("Declare ser o responsável e assine com seu nome completo.");
+  if (String(terms || "").trim() && !bool(d.consent))
+    fail("Leia e aceite as condições apresentadas.");
+  if (s.all("contracts").some((v) => v.student_id === st.id && !v.removed_at))
     fail("Já existe contratação para este aluno.", 409);
-  const auth = acceptedAuthorization(s, st.id),
-    reuseGuardian = bool(d.use_registered_guardian);
+  const reuseGuardian = bool(d.use_registered_guardian),
+    { guardian, whatsapp } = guardianData(st, d, auth),
+    cpf = clean(d.cpf || (reuseGuardian ? auth.cpf : ""), 20);
+  if (!cpf)
+    fail("Informe o CPF do responsável, no campo CPF da etapa Responsável.");
+  const total = Number(p.price),
+    entry = Number(p.entry_amount || 0),
+    balance = Math.max(0, total - entry),
+    balanceDue = setting(s, "photo_balance_due", c.season, "");
   const r = s.add("contracts", {
     student_id: st.id,
     season: c.season,
-    guardian: reuseGuardian
-      ? clean(auth?.guardian || st.guardian_name, 180, true)
-      : clean(d.guardian, 180, true),
-    cpf: clean(d.cpf || (reuseGuardian ? auth?.cpf : ""), 20, true),
-    whatsapp: reuseGuardian
-      ? phone(auth?.whatsapp || st.guardian_whatsapp)
-      : phone(d.whatsapp),
-    email: email(d.email || (reuseGuardian ? auth?.email || st.email : "")),
+    guardian,
+    cpf,
+    whatsapp,
+    email: email(d.email || (reuseGuardian ? auth.email || st.email : "")),
     signature: clean(d.signature, 200, true),
-    ...submittedAddress(st, d),
+    ...submittedAddress(st, d, auth),
     package_id: p.id,
     package_name: p.name,
-    total: Number(p.price),
+    total,
     paid: 0,
-    entry_amount: Number(p.entry_amount),
+    entry_amount: entry,
+    balance_due: balanceDue,
     production: "Não iniciado",
     delivery: "Pendente",
     attendance: "Não iniciado",
     notes: "",
     created_at: now(),
-    terms: setting(s, "contract_terms", c.season),
+    terms,
     image_consent: bool(d.image_consent) ? 1 : 0,
   });
-  return ok("Contratação registrada. O pagamento será conferido pela equipe.", {
-    id: r.id,
-  });
+  const brl = (v) =>
+    Number(v || 0).toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+  return ok(
+    `Contratação registrada. Este envio ainda não é o pagamento: entrada de ${brl(entry)} e saldo de ${brl(balance)}${balanceDue ? `, com vencimento do saldo em ${balanceDue.split("-").reverse().join("/")}` : ""}. A equipe vai orientar como pagar e confirmar o recebimento.`,
+    {
+      id: r.id,
+      payment: { total, entry_amount: entry, balance, balance_due: balanceDue },
+    },
+  );
 });
 function guestSave(s, c, d, publicMode = false) {
   if (publicMode) publicStudent(s, c, d, "guests_open");
@@ -920,7 +1068,6 @@ add("settings", "admin", false, (s, c) => ({
       "contract_terms",
       "guest_price",
       "max_extra_guests",
-      "photo_balance_due",
       ...publicConfigKeys,
       "wristband_message_template",
     ].map((name) => ({
@@ -935,6 +1082,9 @@ add("settings", "admin", false, (s, c) => ({
   ],
   packages: s.all("packages").filter((v) => v.season === c.season),
   users: s.all("users").map(publicUser),
+  form_windows: formWindows(s, c.season),
+  public_base_url_configured: !!publicBaseUrl(s, c.season, c.publicUrl),
+  effective_public_base_url: publicBaseUrl(s, c.season, c.publicUrl),
   photo_setup: {
     season: c.season,
     active_packages: catalog(s, c).packages.length,
@@ -951,7 +1101,38 @@ add(
       if (u.protocol !== "https:" && u.hostname !== "localhost")
         fail("Use endereço HTTPS.");
       s.set("public_url", u.href.replace(/\/$/, ""));
-    } else
+      const activated = activatePendingWhatsapp(s, c.publicUrl);
+      return ok(
+        "Configurações salvas." +
+          (activated
+            ? ` ${activated} mensagem(ns) pendente(s) liberada(s) para a fila.`
+            : ""),
+        { activated },
+      );
+    } else {
+      validateFormWindowPairs(s, c.season, d);
+          // Trava das condições: formulário de autorização/contratação aberto
+      // exige condições publicadas — nem abrir sem texto, nem apagar o texto
+      // com o formulário aberto (família não aceita caixa vazia).
+      const resulting = (k) =>
+          d[k] !== undefined ? d[k] : setting(s, k, c.season, ""),
+        resultingOpen = (k) =>
+          d[k] !== undefined
+            ? bool(d[k])
+            : setting(s, k, c.season, "0") === "1";
+      if (
+        resultingOpen("authorization_open") &&
+        !clean(resulting("authorization_terms"), 15000)
+      )
+        fail(
+          "Preencha as condições da autorização antes de abrir ou manter o formulário aberto.",
+        );
+      if (
+        resultingOpen("contracts_open") &&
+        (!catalog(s, c).packages.length ||
+          !clean(resulting("contract_terms"), 15000))
+      )
+        fail("Revise os pacotes ativos e as condições antes de abrir.");
       for (const k of [
         "registration_open",
         "authorization_open",
@@ -961,7 +1142,6 @@ add(
         "contract_terms",
         "guest_price",
         "max_extra_guests",
-        "photo_balance_due",
         ...publicConfigKeys,
         "wristband_message_template",
       ])
@@ -973,14 +1153,11 @@ add(
           )
             fail("Restaure a temporada antes de abrir formulários.", 409);
           if (
-            k === "contracts_open" &&
-            bool(d[k]) &&
-            (!catalog(s, c).packages.length ||
-              !clean(
-                d.contract_terms || setting(s, "contract_terms", c.season),
-              ))
+            (k.endsWith("_deadline") || k.endsWith("_opens_at")) &&
+            clean(d[k], 60) &&
+            parseConfiguredDate(d[k]) === null
           )
-            fail("Revise os pacotes ativos e as condições antes de abrir.");
+            fail("Confira as datas e prazos informados.");
           setSetting(
             s,
             k,
@@ -988,6 +1165,7 @@ add(
             c.season,
           );
         }
+    }
     return ok("Configurações salvas.");
   },
 );
@@ -1388,7 +1566,11 @@ add("graduation_overview", "dashboard", false, (s, c) => {
             authorized,
             waiting: students.length - authorized,
             review: auths.filter((v) => v.link_status === "review").length,
-            declined: auths.filter((v) => v.link_status === "declined").length,
+            declined: auths.filter(
+              (v) =>
+                v.link_status === "declined" &&
+                (!v.student_id || !isAuthorized(s, v.student_id)),
+            ).length,
           }
         : null,
     messages: allowed("admin")
@@ -1398,6 +1580,8 @@ add("graduation_overview", "dashboard", false, (s, c) => {
           missing_phone: byStatus(messages, "missing_phone"),
           failed: byStatus(messages, "failed"),
           sent: byStatus(messages, "sent"),
+          public_base_url_configured: !!publicBaseUrl(s, year, c.publicUrl),
+          whatsapp_provider_configured: whatsappProviderConfigured(),
         }
       : null,
     photos: allowed("photos")

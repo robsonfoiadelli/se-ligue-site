@@ -141,8 +141,14 @@ function PageContentEditor({ notify }: any) {
                           checked={draft.open}
                           onChange={(e) => update({ open: e.target.checked })}
                         />
-                        Formulário aberto para novos envios
+                        Interruptor manual ligado (abertura/prazo configurados também governam)
                       </label>
+                    )}
+                    {draft.form_window?.message && (
+                      <p className="text-xs text-muted-foreground">
+                        {draft.effective_open ? 'Aberto agora. ' : 'Fechado agora. '}
+                        {draft.form_window.message}
+                      </p>
                     )}
                   </div>
                 ) : tab === 'layout' ? (

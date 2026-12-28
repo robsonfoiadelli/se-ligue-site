@@ -121,13 +121,6 @@ export async function createApp(options = {}) {
       dotfiles: "deny",
       maxAge: "1h",
       fallthrough: false,
-      setHeaders(res, filePath) {
-        // Entry bundles have stable names and are imported by lazy chunks
-        // (e.g. chunks import ../panel.js). They must never be served stale,
-        // or a cached old entry can re-mount an outdated app.
-        if (/[\\/]react[\\/](panel|public|university|design)\.js$/.test(filePath) || /[\\/]react[\\/]style\.css$/.test(filePath))
-          res.set("Cache-Control", "no-cache");
-      },
     }),
   );
   router.use(
@@ -293,7 +286,7 @@ export async function createApp(options = {}) {
       .replaceAll("<", "\\u003c")
       .replaceAll(">", "\\u003e")
       .replaceAll("&", "\\u0026");
-    return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(payload.intro || payload.home?.institutional_intro || "Grupo Se Ligue")}" >${entry === "panel" ? '<meta name="robots" content="noindex,nofollow">' : ""}<title>${escapeHtml(payload.title || "Grupo Se Ligue")}</title><link rel="icon" href="assets/home/favicon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0065bf"><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/react/style.css?v=${assetVersion}"><link rel="stylesheet" href="assets/${entry === "university" ? "university-game.css" : "public-site.css"}?v=${assetVersion}"></head><body><script id="react-bootstrap" type="application/json">${json}</script><div id="react-root"><p>Carregando Se Ligue…</p></div><script type="module" src="assets/react/${entry}.js"></script></body></html>`;
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(payload.intro || payload.home?.institutional_intro || "Grupo Se Ligue")}" >${entry === "panel" ? '<meta name="robots" content="noindex,nofollow">' : ""}<title>${escapeHtml(payload.title || "Grupo Se Ligue")}</title><link rel="icon" href="assets/home/favicon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0065bf"><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/react/style.css?v=${assetVersion}"><link rel="stylesheet" href="assets/${entry === "university" ? "university-game.css" : "public-site.css"}?v=${assetVersion}"></head><body><script id="react-bootstrap" type="application/json">${json}</script><div id="react-root"><p>Carregando Se Ligue…</p></div><script type="module" src="assets/react/${entry}.js?v=${assetVersion}"></script></body></html>`;
   }
   async function page(req, res, page, auth = {}, preview = false) {
     const ctx = req.ctx;
@@ -673,11 +666,19 @@ export async function createApp(options = {}) {
               "contract",
               "guest_public",
               "fejef_submit",
-            ].includes(ctx.action)
+            ].includes(ctx.action) &&
+            // Autorização/contratação reaproveitando o endereço da inscrição:
+            // os campos ficam escondidos na tela e o endereço vem do cadastro
+            // (validado no dispatch). Exigir aqui travava o caminho padrão
+            // apontando para campo invisível.
+            !(
+              ["authorize", "contract"].includes(ctx.action) &&
+              ["1", "on", true, 1].includes(d.use_registered_address)
+            )
           ) {
             for (const field of ["street", "number", "district", "city"])
               if (!String(d[field] || "").trim())
-                fail("Preencha o endereço completo.");
+                fail("Preencha o endereço completo: rua, número, bairro e cidade.");
             const city = verifyCity(d.city, d.state || d.uf);
             d.city = city.city;
             d.state = city.uf;

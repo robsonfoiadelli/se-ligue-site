@@ -40,7 +40,9 @@ export function OfficialWarning({ meta }: any) {
       {missing
         ? `${missing} de ${meta.total_classes} turma(s) ainda sem lista oficial importada. `
         : 'nenhuma lista oficial importada ainda. '}
-      Sem a lista, fotografados e conversões podem ficar abaixo do real.
+      A lista oficial é <strong>opcional</strong>: sem ela, fotografados já conta as
+      plaquinhas aprovadas/pré-cadastrados e quem foi marcado como fotografado; só
+      falta o total da turma para comparar e calcular a conversão.
     </p>
   );
 }

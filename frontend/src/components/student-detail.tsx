@@ -181,10 +181,10 @@ export function StudentDetail({ id, can, onClose, onChanged, notify }: any) {
                 {d.free_tickets?.state === 'ready' && can('guests', true) && (
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" disabled={busy} onClick={() => action('wristband_whatsapp_resend', { student_id: id })}>
-                      Reenviar aviso por WhatsApp
+                      Recolocar aviso na fila do WhatsApp
                     </Button>
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => action('student_free_prepare', { student_id: id })}>
-                      Sincronizar pulseiras
+                      Liberar pulseiras (se ainda não liberadas)
                     </Button>
                     {d.free_tickets.link && (
                       <Button size="sm" variant="outline" disabled={busy} onClick={() => action('student_free_resend', { student_id: id })}>

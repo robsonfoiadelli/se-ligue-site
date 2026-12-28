@@ -18,15 +18,20 @@ import { resolve } from "node:path";
 import { add } from "./api.mjs";
 import { clean, email, fail, fold, now, phone, token } from "./security.mjs";
 import {
+  acceptedAuthorization,
   audit,
   bool,
   catalog,
+  declinedAuthorization,
   duplicatePhone,
+  formWindow,
   messageTemplates,
   publicLink,
+  queueGuardianAuthorizationWhatsapp,
   queueWhatsapp,
   renderTemplate,
   scoped,
+  whatsappProviderConfigured,
   wristbandConfig,
 } from "./domain.mjs";
 
@@ -92,22 +97,42 @@ add("plaquinha_upload", "students", true, async (s, c, d) => {
   const dir = resolve(c.dataDir || ".", "plaquinhas");
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const created = [],
-    errors = [];
+    errors = [],
+    duplicates = [],
+    // Plaquinha repetida (mesmo código) não entra de novo na conferência.
+    existingByCode = new Map(
+      s
+        .all("plaquinha_uploads")
+        .filter((v) => v.season === c.season && !v.removed_at && v.code)
+        .map((v) => [String(v.code).toUpperCase(), v]),
+    );
   for (const [i, f] of files.entries()) {
     const ext = f.buffer?.length ? imageExt(f.buffer) : null;
     if (!ext || f.size > 12 * 1024 * 1024) {
       errors.push({ file: f.originalname || "", error: "Imagem inválida ou maior que 12 MB." });
       continue;
     }
+    const qrCode = codeFromText(codes[i]),
+      fileCode = codeFromText(f.originalname),
+      code = qrCode || fileCode,
+      existing = code ? existingByCode.get(code) : null;
+    if (existing) {
+      duplicates.push({
+        file: f.originalname || "",
+        code,
+        existing_id: existing.id,
+        existing_status: existing.status,
+        existing_name: existing.name || "",
+      });
+      continue;
+    }
     const stored = token() + "." + ext;
     await writeFile(resolve(dir, stored), f.buffer, { mode: 0o600, flag: "wx" });
-    const qrCode = codeFromText(codes[i]),
-      fileCode = codeFromText(f.originalname);
     const row = s.add("plaquinha_uploads", {
       season: c.season,
       file_name: clean(f.originalname, 240),
       stored_name: stored,
-      code: qrCode || fileCode,
+      code,
       code_source: qrCode ? "qr" : fileCode ? "filename" : "",
       name: "",
       school_id: batchClass?.school_id || (Number(d.school_id) || ""),
@@ -122,11 +147,27 @@ add("plaquinha_upload", "students", true, async (s, c, d) => {
       created_at: now(),
     });
     created.push(row.id);
+    if (code) existingByCode.set(code, row);
   }
+  const statusLabel = (v) =>
+    v === "approved"
+      ? "já aprovada, pré-cadastro já gerado"
+      : "já aguardando conferência";
   return {
-    message: `${created.length} plaquinha(s) enviada(s) para conferência.` +
+    message:
+      (created.length
+        ? `${created.length} plaquinha(s) nova(s) enviada(s) para conferência.`
+        : "Nenhuma plaquinha nova enviada.") +
+      (duplicates.length
+        ? ` ${duplicates.length} repetida(s) não enviada(s) de novo: ` +
+          duplicates
+            .map((v) => `${v.code} (${statusLabel(v.existing_status)}${v.existing_name ? ", " + v.existing_name : ""})`)
+            .join("; ") +
+          ". Confira a que já está no painel; se a foto nova substitui a antiga, descarte a antiga e envie de novo."
+        : "") +
       (errors.length ? ` ${errors.length} arquivo(s) recusado(s).` : ""),
     created,
+    duplicates,
     errors,
   };
 });
@@ -135,7 +176,15 @@ add("plaquinha_list", "students", false, (s, c, d) => {
   let rows = s
     .all("plaquinha_uploads")
     .filter((v) => v.season === c.season && !v.removed_at)
-    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    // Conferência na ordem do lote enviado (mais antigas primeiro),
+    // com as pendentes na frente para não sumirem da primeira página.
+    .sort(
+      (a, b) =>
+        (a.status === "pending_review" ? 0 : 1) -
+          (b.status === "pending_review" ? 0 : 1) ||
+        String(a.created_at).localeCompare(String(b.created_at)) ||
+        a.id - b.id,
+    );
   if (d.status) rows = rows.filter((v) => v.status === d.status);
   const pre = s
     .all("pre_registrations")
@@ -149,8 +198,12 @@ add("plaquinha_list", "students", false, (s, c, d) => {
     totals: {
       pending_review: rows.filter((v) => v.status === "pending_review").length,
       approved: rows.filter((v) => v.status === "approved").length,
+      // approved pode passar de pre_registrations: plaquinha repetida
+      // reaproveita o pré-cadastro existente em vez de gerar outro.
+      pre_registrations: pre.length,
       awaiting_student: pre.filter((v) => v.status === "awaiting_student").length,
       completed: pre.filter((v) => v.status === "completed").length,
+      already_enrolled: pre.filter((v) => v.status === "already_enrolled").length,
     },
     note: "O QR é lido no navegador. Nome, escola, série e WhatsApp escritos à mão são conferidos/editados aqui antes do OK; nada é enviado sem conferência.",
   };
@@ -194,26 +247,45 @@ add("plaquinha_discard", "students", true, (s, c, d) => {
   return { message: "Plaquinha descartada." };
 });
 
-export function firstMessageBody(s, c, pre) {
-  const config = wristbandConfig(s, c.season),
-    link = publicLink(s, c.season, `inscricao?season=${c.season}&pre=${pre.token}`),
-    values = {
+export function firstMessage(s, c, pre) {
+  const config = wristbandConfig(s, c.season, c.publicUrl),
+    linkPath = `inscricao?season=${c.season}&pre=${pre.token}`,
+    link = publicLink(s, c.season, linkPath, c.publicUrl),
+    // Número da mãe/pai/responsável: texto dirigido ao responsável.
+    templateKey =
+      pre.whatsapp_owner === "aluno"
+        ? "pre_registration_message_template"
+        : "pre_registration_guardian_message_template",
+    template = config[templateKey];
+  return {
+    body: renderTemplate(template, {
       ALUNO: pre.name,
+      RESPONSAVEL: "responsável",
       ESCOLA: pre.school_name,
       TURMA: pre.class_name,
       CODIGO: pre.code,
       LINK: link,
       ANO: String(c.season),
-    };
-  if (pre.whatsapp_owner === "aluno")
-    return renderTemplate(config.pre_registration_message_template, values);
-  // Número da mãe/pai/responsável: texto dirigido ao responsável.
-  return renderTemplate(config.pre_registration_guardian_message_template, values);
+    }),
+    templateKey,
+    template,
+    link,
+    linkPath,
+  };
+}
+export function firstMessageBody(s, c, pre) {
+  return firstMessage(s, c, pre).body;
 }
 
 function approveOne(s, c, row) {
   if (row.status === "approved" && row.pre_registration_id)
-    return { id: row.id, already: true, pre_registration_id: row.pre_registration_id };
+    return {
+      id: row.id,
+      already: true,
+      created: false,
+      deduplicated: true,
+      pre_registration_id: row.pre_registration_id,
+    };
   const code = codeFromText(row.code) || clean(row.code, 20, true).toUpperCase(),
     name = clean(row.name, 180, true),
     whatsapp = phone(row.whatsapp),
@@ -242,6 +314,7 @@ function approveOne(s, c, row) {
           fold(v.name) === fold(name) &&
           !v.removed_at,
       );
+  const preExisted = !!pre;
   if (!pre) {
     pre = s.add("pre_registrations", {
       season: c.season,
@@ -288,14 +361,38 @@ function approveOne(s, c, row) {
     s.put("students", student.id, { ...student, photographed_at: now(), plaquinha_code: code });
   let message = null;
   if (pre.status === "awaiting_student") {
-    message = queueWhatsapp(s, c, {
-      event: "pre_registration",
-      pre_registration_id: pre.id,
-      to: whatsapp,
-      body: firstMessageBody(s, c, pre),
-      variables: { aluno: name, escola: info.school_name, turma: info.class_name, codigo: code },
-      dedupe_key: `pre_registration:${c.season}:${code}`,
-    });
+    // Plaquinha repetida reaproveita o pré-cadastro: não enfileira outra
+    // primeira mensagem, mesmo se o código da plaquinha for diferente.
+    message =
+      s
+        .all("whatsapp_queue")
+        .find(
+          (v) =>
+            v.event === "pre_registration" &&
+            v.pre_registration_id === pre.id &&
+            !v.cancelled_at,
+        ) ||
+      (() => {
+        const first = firstMessage(s, c, pre);
+        return queueWhatsapp(s, c, {
+          event: "pre_registration",
+          pre_registration_id: pre.id,
+          to: whatsapp,
+          body: first.body,
+          template: first.templateKey,
+          variables: {
+            aluno: name,
+            responsavel: "",
+            escola: info.school_name,
+            turma: info.class_name,
+            codigo: code,
+            link: first.link,
+            link_path: first.linkPath,
+          },
+          dedupe_key: `pre_registration:${c.season}:${pre.id}`,
+          requires_public_base_url: first.template.includes("{LINK}"),
+        });
+      })();
   }
   s.put("plaquinha_uploads", row.id, {
     ...row,
@@ -317,6 +414,9 @@ function approveOne(s, c, row) {
     pre_registration_id: pre.id,
     status: pre.status,
     message_status: message?.status || "",
+    created: !preExisted,
+    deduplicated: preExisted,
+    configuration_issue: message?.configuration_issue || "",
   };
 }
 
@@ -333,17 +433,52 @@ add("plaquinha_approve", "students", true, (s, c, d) => {
   const results = [],
     errors = [];
   for (const id of [...new Set(ids.map(Number))].slice(0, 200)) {
+    let row = null;
     try {
-      results.push(approveOne(s, c, scoped(s, "plaquinha_uploads", id, c)));
+      row = scoped(s, "plaquinha_uploads", id, c);
+      results.push(approveOne(s, c, row));
     } catch (e) {
-      errors.push({ id, error: e.message });
+      errors.push({
+        id,
+        code: row?.code || "",
+        name: row?.name || "",
+        file_name: row?.file_name || "",
+        error: e.message,
+      });
     }
   }
+  const fresh = results.filter((r) => r.created && r.status === "awaiting_student").length,
+    alreadyEnrolled = results.filter((r) => r.created && r.status === "already_enrolled").length,
+    deduplicated = results.filter((r) => !r.already && r.deduplicated).length,
+    alreadyApproved = results.filter((r) => r.already).length,
+    parts = [
+      fresh
+        ? `${fresh} pré-cadastro(s) novo(s) gerado(s), com mensagem enfileirada`
+        : "",
+      alreadyEnrolled
+        ? `${alreadyEnrolled} aluno(s) já estava(m) inscrito(s): plaquinha ligada ao cadastro existente, nenhuma mensagem de completar enfileirada`
+        : "",
+      deduplicated
+        ? `${deduplicated} plaquinha(s) repetida(s): o pré-cadastro já existia e foi reaproveitado, nada novo gerado nem enfileirado`
+        : "",
+      alreadyApproved
+        ? `${alreadyApproved} plaquinha(s) já estava(m) aprovada(s), nada novo gerado`
+        : "",
+      results.filter((r) => r.message_status === "pending_configuration").length
+        ? `${results.filter((r) => r.message_status === "pending_configuration").length} mensagem(ns) aguardando configuração do endereço público do site — configure em Comunicações para liberar a fila`
+        : "",
+      errors.length
+        ? `${errors.length} com erro de conferência: ` +
+          errors
+            .map(
+              (v) =>
+                `${v.code || v.file_name || "plaquinha " + v.id}${v.name ? " (" + v.name + ")" : ""} — ${v.error}`,
+            )
+            .join("; ")
+        : "",
+    ].filter(Boolean);
   return {
-    message:
-      `${results.filter((r) => !r.already).length} pré-cadastro(s) gerado(s); ` +
-      `${results.filter((r) => r.already).length} já estava(m) aprovado(s).` +
-      (errors.length ? ` ${errors.length} com erro de conferência.` : ""),
+    message: parts.length ? parts.join(". ") + "." : "Nenhuma plaquinha alterada.",
     results,
     errors,
   };
@@ -372,14 +507,29 @@ add("pre_registration_get", "", false, (s, c, d) => {
     class_name: pre.class_name,
     whatsapp: pre.whatsapp,
     whatsapp_owner: pre.whatsapp_owner,
+    // Link já concluído mostra "já feito, falta autorizar" (ou já autorizado
+    // / recusa registrada) em vez do formulário de novo.
+    completed: pre.status === "completed" || !!pre.student_id,
+    authorized: pre.student_id
+      ? !!acceptedAuthorization(s, pre.student_id)
+      : false,
+    declined: pre.student_id
+      ? !!declinedAuthorization(s, pre.student_id)
+      : false,
   };
 });
 
 add("pre_registration_complete", "", true, (s, c, d) => {
   const pre = preByToken(s, c, d);
   if (pre.status === "completed" || pre.student_id)
-    fail("Este cadastro já foi concluído. Se precisar de ajuda, fale com a equipe.", 409);
-  if (!catalog(s, c).registration_open) fail("Inscrições encerradas.");
+    fail(
+      pre.student_id && acceptedAuthorization(s, pre.student_id)
+        ? "Este cadastro já foi concluído e a autorização já foi recebida. Não precisa fazer de novo."
+        : "Este cadastro já foi concluído. Agora falta o responsável autorizar a participação na página de autorização.",
+      409,
+    );
+  const window = formWindow(s, c.season, "registration");
+  if (!window.open) fail(window.message || "Inscrições encerradas.");
   if (!bool(d.data_consent)) fail("Confirme a ciência sobre o uso dos dados.");
   const guardianName = clean(d.guardian_name, 180, true),
     guardianWhatsapp = phone(d.guardian_whatsapp),
@@ -436,13 +586,14 @@ add("pre_registration_complete", "", true, (s, c, d) => {
     completed_at: now(),
   });
   const config = wristbandConfig(s, c.season),
+    linkPath = `autorizacao?season=${c.season}`,
     values = {
       ALUNO: name,
       RESPONSAVEL: guardianName,
       ESCOLA: pre.school_name,
       TURMA: pre.class_name,
       CODIGO: pre.code,
-      LINK: publicLink(s, c.season, `autorizacao?season=${c.season}`),
+      LINK: publicLink(s, c.season, linkPath, c.publicUrl),
       ANO: String(c.season),
     };
   const success = queueWhatsapp(s, c, {
@@ -451,21 +602,31 @@ add("pre_registration_complete", "", true, (s, c, d) => {
     pre_registration_id: pre.id,
     to: pre.whatsapp,
     body: renderTemplate(config.student_completed_message_template, values),
-    variables: { aluno: name, responsavel: guardianName },
+    template: "student_completed_message_template",
+    variables: {
+      aluno: name,
+      responsavel: guardianName,
+      escola: pre.school_name,
+      turma: pre.class_name,
+      codigo: pre.code,
+      link: values.LINK,
+      link_path: linkPath,
+    },
     dedupe_key: `student_completed:${c.season}:${pre.code}`,
+    requires_public_base_url:
+      config.student_completed_message_template.includes("{LINK}"),
   });
-  const guardian = queueWhatsapp(s, c, {
-    event: "guardian_authorization",
-    student_id: student.id,
-    pre_registration_id: pre.id,
-    to: guardianWhatsapp,
-    body: renderTemplate(config.guardian_authorization_message_template, values),
-    variables: { aluno: name, responsavel: guardianName, link: values.LINK },
-    dedupe_key: `guardian_authorization:${c.season}:${pre.code}`,
-  });
+  const guardianNotice = queueGuardianAuthorizationWhatsapp(
+    s,
+    c,
+    { ...student, name, guardian_name: guardianName, guardian_whatsapp: guardianWhatsapp },
+    { pre_registration_id: pre.id, code: pre.code },
+  );
+  const guardian = guardianNotice.message;
   audit(s, c, "pre_cadastro_concluido", "students", student.id);
-  // Quem avisa o responsável é o Se Ligue, automaticamente (fila acima);
-  // a tela de sucesso só confirma pro aluno, sem depender dele encaminhar.
+  // O aviso ao responsável fica na fila da equipe (provedor ainda não
+  // configurado): a tela de sucesso diz isso com honestidade e oferece o
+  // compartilhamento como caminho alternativo, sem depender só do aluno.
   return {
     message: "Cadastro concluído! Agora falta só o responsável autorizar.",
     id: student.id,
@@ -474,6 +635,7 @@ add("pre_registration_complete", "", true, (s, c, d) => {
     whatsapp_guardian_status: guardian.status,
     guardian_name: guardianName,
     guardian_whatsapp: guardianWhatsapp,
-    authorization_link: values.LINK,
+    authorization_link: guardianNotice.link,
+    whatsapp_provider_configured: whatsappProviderConfigured(),
   };
 });

@@ -69,7 +69,7 @@ const scopes = {
   templates: ["settings"],
   wristband_config: ["settings", "whatsapp_queue"],
   wristband_list: graduation,
-  whatsapp_queue_list: ["whatsapp_queue", "students"],
+  whatsapp_queue_list: ["whatsapp_queue", "students", "settings"],
   official_students_list: graduation,
   graduation_funnel: graduation,
   plaquinha_list: graduation,

@@ -5,10 +5,12 @@ import { Textarea } from './ui/textarea';
 import { Block } from './admin-kit';
 import { useUnsaved } from './unsaved';
 import { Busy, ErrorBox, Field, SelectField, useQuery } from './shared';
-import { boot, request } from '@/lib/api';
+import { boot, money, request } from '@/lib/api';
 import jsQR from 'jsqr';
 import { SeasonFunnel, stageLabels, stageRatio } from './season-funnel';
 const messageLabel = (status:string) => ({ pending_configuration:'Aguardando configuração', queued:'Na fila (não enviada)', missing_phone:'Sem telefone', not_queued:'Sem mensagem registrada', cancelled:'Cancelada', sent:'Enviada', failed:'Falhou' } as Record<string,string>)[status] || 'Situação não identificada';
+const eventLabel = (event:string) => ({ pre_registration:'Pré-cadastro pela plaquinha', student_completed:'Confirmação da inscrição do aluno', guardian_authorization:'Pedido de autorização ao responsável', authorization_confirmed:'Confirmação da autorização', wristband_pickup:'Retirada das pulseiras' } as Record<string,string>)[event] || 'Mensagem automática';
+const queueDate = (value:string) => value ? new Date(value).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : 'sem data';
 
 const pendencyLabels: any = {
   not_photographed: 'Não fotografados',
@@ -16,7 +18,7 @@ const pendencyLabels: any = {
   pre_not_completed: 'Pré-cadastrados que não completaram o cadastro',
   not_authorized: 'Inscritos sem autorização confirmada',
   without_package: 'Autorizados sem pacote de fotos',
-  wristband_not_released: 'Autorizados aguardando sincronização da pulseira',
+  wristband_not_released: 'Autorizados ainda sem pulseira liberada',
   wristband_not_picked_up: 'Pulseiras não retiradas',
 };
 function downloadCsv(name: string, rows: any[]) {
@@ -85,7 +87,7 @@ export function GraduationOps({ catalog, can, notify, mode }: any) {
     ),
     config = useQuery('wristband_config', {}, false, version, (tab === 'config' || tab === 'communication') && boot.user.role === 'admin'),
     queue = useQuery('whatsapp_queue_list', {}, false, version, tab === 'communication' && boot.user.role === 'admin');
-  async function run(action: string, data: any) {
+  async function run(action: string, data: any, label?: string) {
     setBusy(true);
     setError('');
     try {
@@ -94,7 +96,7 @@ export function GraduationOps({ catalog, can, notify, mode }: any) {
       refresh((v) => v + 1);
       return r;
     } catch (e: any) {
-      setError(e.message);
+      setError(label ? `${label}: ${e.message}` : e.message);
     } finally {
       setBusy(false);
     }
@@ -198,7 +200,7 @@ function Funnel({ state, school, cls }: any) {
         <ul className="divide-y text-sm">
           {pending.slice(0, 200).map((r: any, i: number) => (
             <li key={(r.id || r.name) + '-' + i} className="flex flex-wrap justify-between gap-2 py-2">
-              <span>{r.name}</span>
+              <span>{r.name}{r.declined ? ' · recusa registrada pelo responsável' : ''}</span>
               <span className="text-muted-foreground">{r.school_name} · {r.class_name}{r.guardian_whatsapp ? ' · ' + r.guardian_whatsapp : ''}</span>
             </li>
           ))}
@@ -211,20 +213,26 @@ function Funnel({ state, school, cls }: any) {
 }
 
 function Wristbands({ state, run, busy, can }: any) {
+  // Todos os hooks antes de qualquer retorno antecipado: declarar hook depois
+  // do loading/erro muda a ordem entre renderizações e quebra o painel.
   const [selected, setSelected] = useState<number[]>([]),
     [q, setQ] = useState(''),
-    [status, setStatus] = useState('');
+    [status, setStatus] = useState(''),
+    [confirming, setConfirming] = useState('');
+  useEffect(() => { setSelected([]); setConfirming(''); }, [q, status]);
   if (state.loading) return <Busy />;
   if (state.error) return <ErrorBox message={state.error} />;
-  const [confirming, setConfirming] = useState('');
-  useEffect(() => { setSelected([]); setConfirming(''); }, [q, status]);
   const d = state.data,
     rows = d.rows.filter(
       (r: any) =>
         (!q || r.student.name.toLowerCase().includes(q.toLowerCase())) &&
         (!status || r.status === status || r.message_status === status),
     ),
-    toggle = (id: number) => setSelected(selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]);
+    toggle = (id: number) => setSelected(selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]),
+    selectedRows = d.rows.filter((r: any) => selected.includes(r.id)),
+    dueHolders = selectedRows.reduce((n: number, r: any) => n + (r.payment_due_count ?? r.holders.filter((h: any) => h.payment_due).length), 0),
+    unitPrice = Number(d.payment?.unit_price || 0),
+    dueAmount = selectedRows.reduce((n: number, r: any) => n + Number(r.amount_due || 0), 0);
   return (
     <div className="space-y-5">
       {!d.config.wristband_pickup_location && (
@@ -238,8 +246,9 @@ function Wristbands({ state, run, busy, can }: any) {
           Cada aluno autorizado recebe um conjunto de três pulseiras. Os números abaixo contam alunos, não pulseiras individuais.
         </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {[[ "Liberadas",d.totals.released ],["Retiradas",d.totals.picked_up],["A retirar",d.totals.pending_pickup],["Prazo vencido",d.totals.payment_due],["Mensagens na fila",d.totals.queued]].map(([label,count]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold">{count}</p></div>)}
+          {[[ "Liberadas",d.totals.released ],["Retiradas",d.totals.picked_up],["A retirar",d.totals.pending_pickup],["Prazo vencido",d.totals.payment_due],["Alunos com mensagem na fila",d.totals.queued]].map(([label,count]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold">{count}</p></div>)}
         </div>
+        <p className="text-xs text-muted-foreground">{d.totals.queued_messages ?? d.totals.queued} mensagem(ns) de pulseira na fila no total — recolocar na fila cria outra mensagem, por isso pode ser mais que o número de alunos. {unitPrice ? `Pulseira dos pais após o prazo: ${money(unitPrice)} cada.` : 'Valor da pulseira dos pais após o prazo ainda não configurado.'}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Buscar aluno" name="wristband_q" required={false} value={q} onChange={(e:any)=>setQ(e.target.value)} />
           <SelectField label="Situação" name="wristband_status" value={status} onChange={(e:any)=>setStatus(e.target.value)}>
@@ -264,12 +273,25 @@ function Wristbands({ state, run, busy, can }: any) {
             }}>
               {confirming === 'pickup' ? `Confirmar retirada de ${selected.length} aluno(s)?` : `Marcar retirada dos selecionados (${selected.length})`}
             </Button>
-            <Button variant="outline" disabled={busy || !selected.length} onClick={async () => {
+            <Button variant="outline" disabled={busy || !selected.length || !dueHolders} onClick={async () => {
               if (confirming !== 'paid') { setConfirming('paid'); return; }
               if (await run('wristband_paid', { ids: JSON.stringify(selected) })) { setSelected([]); setConfirming(''); }
             }}>
-              {confirming === 'paid' ? `Confirmar pagamento de ${selected.length} aluno(s)?` : 'Registrar pagamento dos pais'}
+              {confirming === 'paid'
+                ? unitPrice
+                  ? `Confirmar pagamento de ${money(dueAmount)}? (${dueHolders} pulseira(s) × ${money(unitPrice)})`
+                  : `Confirmar pagamento de ${dueHolders} pulseira(s)? Valor por pulseira não configurado`
+                : dueHolders
+                  ? `Registrar pagamento dos pais (${money(dueAmount)})`
+                  : 'Registrar pagamento dos pais (sem valor devido nos selecionados)'}
             </Button>
+            {!!selected.length && (
+              <span className="self-center text-xs text-muted-foreground">
+                {dueHolders
+                  ? `${dueHolders} pulseira(s) dos pais com prazo vencido nos selecionados${unitPrice ? `, ${money(dueAmount)} no total` : ', valor por pulseira não configurado'}.`
+                  : 'Nenhuma pulseira dos pais com pagamento devido nos selecionados.'}
+              </span>
+            )}
           </div>
         )}
         <div className="space-y-3">
@@ -288,6 +310,7 @@ function Wristbands({ state, run, busy, can }: any) {
                   <p className="text-xs text-muted-foreground">
                     {r.student.school_name} · {r.student.class_name} · WhatsApp: {messageLabel(r.message_status)}
                     {r.pickup_deadline ? ' · prazo ' + new Date(r.pickup_deadline).toLocaleString('pt-BR') : ''}
+                    {r.payment_due_count ? ` · prazo vencido: ${r.payment_due_count} pulseira(s) dos pais${unitPrice ? ', ' + money(r.amount_due) + ' devido' : ' (valor não configurado)'}` : ''}
                   </p>
                   <details className="sl-disclosure mt-3"><summary>Ver pulseiras ({r.holders.filter((h:any)=>h.picked_up_at).length}/{r.holders.length} retiradas)</summary>
                   <div className="grid gap-2 sm:grid-cols-3">
@@ -295,7 +318,7 @@ function Wristbands({ state, run, busy, can }: any) {
                       <div key={h.holder} className="rounded-lg bg-slate-50 p-3 text-sm">
                         <strong>{h.holder}</strong>
                         <p className="break-all text-xs">{h.code}</p>
-                        <p className="text-xs">{h.picked_up_at ? 'Retirada' : h.payment_due ? 'Prazo vencido: pagamento devido' : 'Liberada'}</p>
+                        <p className="text-xs">{h.picked_up_at ? 'Retirada' : h.paid_at ? 'Prazo vencido: pagamento registrado' : h.payment_due ? `Prazo vencido: pagamento devido${unitPrice ? ' (' + money(unitPrice) + ')' : ''}` : 'Liberada'}</p>
                         {can('guests', true) && !h.picked_up_at && (
                           <Button size="sm" variant="outline" disabled={busy} onClick={() => run('wristband_pickup', { ids: JSON.stringify([r.id]), holder: h.holder })}>
                             Marcar retirada
@@ -402,7 +425,9 @@ function Official({ state, catalog, cls, setCls, run, busy }: any) {
 
 function Config({ state, queue, run, busy, communication }: any) {
   const [values, setValues] = useState<any>({});
-  const config = { ...state.data?.config, ...values };
+  const config = { ...state.data?.config, ...values },
+    savedConfig = state.data?.config || {},
+    savedBaseUrl = savedConfig.effective_public_base_url || savedConfig.public_base_url || '';
   useUnsaved(Object.keys(values).length > 0);
   if (state.loading) return <Busy />;
   if (state.error) return <ErrorBox message={state.error} />;
@@ -420,6 +445,20 @@ function Config({ state, queue, run, busy, communication }: any) {
           ela entra na fila de WhatsApp. O provedor oficial ainda não está configurado, então
           enfileirar não significa enviado.
         </p>
+        <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+          <strong>Abertura e prazo governam os formulários de verdade</strong>, junto com o
+          interruptor manual em Preferências da formatura: antes da abertura e depois do prazo o
+          formulário fecha, mesmo com o interruptor ligado; interruptor desligado fecha sempre.
+          Sem data preenchida, só o interruptor manda. Para abrir sozinho na data, deixe o
+          interruptor ligado.
+        </p>
+        {!savedBaseUrl && (
+          <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">
+            <strong>Falta o endereço público do site.</strong> Sem ele, as mensagens com link
+            (pré-cadastro e autorização) ficam pendentes de configuração e não entram na fila.
+            Preencha em Comunicações da formatura, no campo “Endereço público do site”.
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {field('wristband_pickup_location','Local de retirada das pulseiras *')}
           {field('wristband_pickup_hours','Horário de retirada')}
@@ -443,7 +482,29 @@ function Config({ state, queue, run, busy, communication }: any) {
           API ainda não conectada. As mensagens ficam na fila, sem envio real.
         </div>
         <p className="text-sm text-muted-foreground">Edite os modelos de cada etapa. Abra apenas a mensagem que precisar alterar.</p>
+        {!savedBaseUrl ? (
+          <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">
+            <strong>Falta o endereço público do site.</strong> Sem ele, os links das mensagens
+            sairiam quebrados — por isso as mensagens com link ficam{' '}
+            <strong>pendentes de configuração</strong> e não entram na fila até preencher o
+            endereço abaixo (ex.: https://seusite.com.br) e salvar.
+          </div>
+        ) : (
+          <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+            Links das mensagens usam{' '}
+            <strong className="break-all">
+              {savedBaseUrl}
+            </strong>
+            {savedConfig.public_base_url
+              ? ' (endereço desta temporada).'
+              : ' (endereço do sistema — preencha o campo abaixo só se as mensagens usarem outro domínio).'}
+          </p>
+        )}
         {field('public_base_url','Endereço público do site (links das mensagens)','url')}
+        <p className="text-xs text-muted-foreground">
+          É o mesmo domínio do site. Se ficar vazio, vale o endereço HTTPS do sistema
+          (Configurações do site); sem nenhum dos dois, mensagem com link fica pendente.
+        </p>
         {[
           ['pre_registration_message_template','1. Pré-cadastro · número do aluno'],
           ['pre_registration_guardian_message_template','1. Pré-cadastro · número do responsável'],
@@ -466,10 +527,21 @@ function Config({ state, queue, run, busy, communication }: any) {
         {queue.loading ? <Busy /> : queue.error ? <ErrorBox message={queue.error} /> : (
           <>
             <p className="text-sm text-muted-foreground">{queue.data.note}</p>
+            {queue.data.public_base_url_configured === false && (
+              <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">
+                <strong>Endereço público do site não configurado.</strong> Mensagens com link
+                estão pendentes de configuração acima; preencha o endereço e salve para liberá-las
+                para a fila.
+              </p>
+            )}
+                        <p className="text-sm">
+              Mostrando {Math.min(100, queue.data.rows.length)} de {queue.data.total ?? queue.data.rows.length} mensagem(ns), das mais antigas para as mais novas
+              {queue.data.counts ? ` · ${queue.data.counts.queued || 0} na fila aguardando envio · ${queue.data.counts.pending_configuration || 0} aguardando configuração · ${queue.data.counts.missing_phone || 0} sem telefone` : ''}.
+            </p>
             <ul className="divide-y text-sm">
               {queue.data.rows.slice(0,100).map((r:any)=>(
                 <li key={r.id} className="space-y-1 py-3">
-                  <details className="sl-disclosure"><summary>{r.student_name} · {messageLabel(r.status)}</summary><p className="text-xs text-muted-foreground">{r.to || "Sem telefone"}</p><p className="whitespace-pre-wrap text-muted-foreground">{r.body}</p></details>
+                  <details className="sl-disclosure"><summary>{r.student_name || 'Aluno não identificado'} · {r.event_label || eventLabel(r.event)} · {messageLabel(r.status)}{r.configuration_issue === 'public_base_url_missing' ? ' · falta o endereço público do site' : ''} · {queueDate(r.created_at)}</summary><p className="text-xs text-muted-foreground">Para: {r.recipient_name || r.variables?.responsavel || r.student_name || '—'} · {r.to || "Sem telefone"} · enfileirada em {queueDate(r.created_at)}</p><p className="whitespace-pre-wrap text-muted-foreground">{r.body}</p></details>
                 </li>
               ))}
             </ul>
@@ -526,7 +598,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
       form.append('codes', JSON.stringify(codes));
       if (cls) form.append('class_id', cls);
       const r = await request('plaquinha_upload', form);
-      notify(files.length > 60 ? `Enviadas as primeiras 60 de ${files.length} fotos. Envie as ${files.length - 60} restantes em outro lote.` : r.message);
+      notify((files.length > 60 ? `Enviadas as primeiras 60 de ${files.length} fotos; envie as ${files.length - 60} restantes em outro lote. ` : '') + r.message);
       refresh((v: number) => v + 1);
     } catch (e: any) {
       setError(e.message);
@@ -569,9 +641,10 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
           {!canWrite && <p className="rounded-lg bg-amber-50 p-3 text-sm">Seu acesso é só de consulta nesta tela. Para subir fotos e dar OK, fale com o administrador.</p>}
         </div>
         <p className="text-sm text-muted-foreground">
-          {d.totals.pending_review} aguardando conferência · {d.totals.approved} aprovadas ·{' '}
-          {d.totals.awaiting_student} pré-cadastros aguardando o aluno completar ·{' '}
-          {d.totals.completed} cadastros concluídos.
+          {d.totals.pending_review} aguardando conferência · {d.totals.approved} plaquinha(s) aprovada(s) ·{' '}
+          {d.totals.pre_registrations ?? (d.totals.awaiting_student + d.totals.completed + (d.totals.already_enrolled || 0))} pré-cadastro(s) no total
+          ({d.totals.awaiting_student} aguardando o aluno completar · {d.totals.completed} concluído(s) · {d.totals.already_enrolled || 0} já inscrito(s)).
+          {d.totals.approved > (d.totals.pre_registrations ?? Infinity) && ' Aprovadas passam dos pré-cadastros porque plaquinha repetida reaproveita o pré-cadastro existente, sem gerar outro.'}
         </p>
       </Block>
       <Block title="Conferência das plaquinhas">
@@ -585,7 +658,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
                 return;
               }
               for (const r of batch) {
-                if (edits[r.id] && !(await run("plaquinha_save", { ...r, ...edits[r.id] }))) return;
+                if (edits[r.id] && !(await run("plaquinha_save", { ...r, ...edits[r.id] }, `Plaquinha ${r.code || r.file_name}${value(r, 'name') ? ' (' + value(r, 'name') + ')' : ''}`))) return;
               }
               if (await run("plaquinha_approve", { ids: JSON.stringify(batch.map((r:any)=>r.id)) })) setSelected([]);
             }}
@@ -688,7 +761,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
                   disabled={busy || !canWrite || !photos[r.id]}
                   onClick={async () => {
                     if (!photos[r.id]) return;
-                    if (edits[r.id] && !(await run('plaquinha_save', { ...r, ...edits[r.id] }))) return;
+                    if (edits[r.id] && !(await run('plaquinha_save', { ...r, ...edits[r.id] }, `Plaquinha ${r.code || r.file_name}${value(r, 'name') ? ' (' + value(r, 'name') + ')' : ''}`))) return;
                     await run('plaquinha_approve', { ids: JSON.stringify([r.id]) });
                   }}
                 >

@@ -140,3 +140,104 @@ test("escola duplicada normalizada é bloqueada", async () => {
     /nome igual ou muito parecido/,
   );
 });
+
+test("funil fotografados conta plaquinha aprovada sem lista oficial, sem duplicar a pessoa", async () => {
+  const s = fixture();
+  s.add("pre_registrations", {
+    season: 2027, code: "SL27-0100", name: "Aluno Fotografado", class_id: 1,
+    whatsapp: "11999990010", status: "awaiting_student", plaquinha_id: 1,
+    photographed_at: "2027-02-01T10:00:00.000Z", created_at: "2027-02-01T10:00:00.000Z",
+  });
+  let funnel = await dispatch("graduation_funnel", s, { ...admin, write: false, action: "graduation_funnel" }, {});
+  assert.equal(funnel.totals.official, 0);
+  assert.equal(funnel.totals.photographed, 1);
+  assert.equal(funnel.totals.pre_registered, 1);
+  // Mesma pessoa na lista oficial marcada e como aluno fotografado: continua 1.
+  await dispatch("official_students_import", s, { ...admin, action: "official_students_import" }, {
+    class_id: 1, names: "Aluno Fotografado",
+  });
+  await dispatch("official_photographed_batch", s, { ...admin, action: "official_photographed_batch" }, { ids: "[1]" });
+  s.add("students", { name: "Aluno Fotografado", season: 2027, class_id: 1, photographed_at: "2027-02-01" });
+  funnel = await dispatch("graduation_funnel", s, { ...admin, write: false, action: "graduation_funnel" }, {});
+  assert.equal(funnel.totals.photographed, 1);
+});
+
+test("fila WhatsApp resolve nome da plaquinha, tipo, ordem cronológica e contador", async () => {
+  const s = fixture();
+  const pre = s.add("pre_registrations", {
+    season: 2027, code: "SL27-0101", name: "Aluna da Plaquinha", class_id: 1,
+    whatsapp: "11999990011", status: "awaiting_student",
+  });
+  s.add("whatsapp_queue", {
+    season: 2027, event: "guardian_authorization", student_id: 1, to: "11999990002",
+    body: "autorização", status: "queued", variables: { aluno: "Aluna Fictícia", responsavel: "Responsável Fictício" },
+    created_at: "2027-02-02T10:00:00.000Z",
+  });
+  s.add("whatsapp_queue", {
+    season: 2027, event: "pre_registration", pre_registration_id: pre.id, to: "11999990011",
+    body: "pré-cadastro", status: "queued", variables: { aluno: "Aluna da Plaquinha" },
+    created_at: "2027-02-01T10:00:00.000Z",
+  });
+  const queue = await dispatch("whatsapp_queue_list", s, { ...admin, write: false, action: "whatsapp_queue_list" }, {});
+  assert.equal(queue.total, 2);
+  assert.equal(queue.counts.queued, 2);
+  assert.deepEqual(queue.rows.map((r) => r.event), ["pre_registration", "guardian_authorization"]);
+  assert.equal(queue.rows[0].student_name, "Aluna da Plaquinha");
+  assert.equal(queue.rows[0].event_label, "Pré-cadastro pela plaquinha");
+  assert.equal(queue.rows[1].event_label, "Pedido de autorização ao responsável");
+  assert.equal(queue.rows[1].recipient_name, "Responsável Fictício");
+});
+
+test("pulseiras: valor devido, pagamento e retirada repetidos não fingem ação nova", async () => {
+  const s = fixture();
+  setSetting(s, "guest_price", "10", 2027);
+  s.add("wristbands", {
+    season: 2027, student_id: 1, pickup_deadline: "2020-01-01T12:00",
+    holders: ["Aluno", "Pai", "Mãe"].map((holder) => ({ holder, code: "COD-" + holder, picked_up_at: "", paid_at: "" })),
+  });
+  const list = await dispatch("wristband_list", s, { ...admin, write: false, action: "wristband_list" }, {});
+  assert.equal(list.payment.unit_price, 10);
+  assert.equal(list.rows[0].payment_due_count, 2);
+  assert.equal(list.rows[0].amount_due, 20);
+  const paid = await dispatch("wristband_paid", s, { ...admin, action: "wristband_paid" }, { ids: "[1]" });
+  assert.equal(paid.holders_changed, 2);
+  assert.equal(paid.amount, 20);
+  assert.match(paid.message, /Pagamento registrado: R\$\s?20,00/);
+  const paidAgain = await dispatch("wristband_paid", s, { ...admin, action: "wristband_paid" }, { ids: "[1]" });
+  assert.equal(paidAgain.holders_changed, 0);
+  assert.match(paidAgain.message, /Nada novo registrado/);
+  assert.match(paidAgain.message, /já estava\(m\) paga/);
+  const pickup = await dispatch("wristband_pickup", s, { ...admin, action: "wristband_pickup" }, { ids: "[1]" });
+  assert.equal(pickup.holders_changed, 3);
+  const pickupAgain = await dispatch("wristband_pickup", s, { ...admin, action: "wristband_pickup" }, { ids: "[1]" });
+  assert.equal(pickupAgain.holders_changed, 0);
+  assert.match(pickupAgain.message, /Nada novo registrado/);
+});
+
+test("cadastro manual pela equipe enfileira aviso ao responsável e responde pra equipe", async () => {
+  const s = fixture();
+  const data = {
+    name: "Aluno Manual Fictício", school_id: 1, class_id: 1,
+    whatsapp: "11999990020", guardian_name: "Mãe Fictícia", guardian_whatsapp: "11999990021",
+    street: "Rua Fictícia", number: "10", district: "Centro",
+    city: "Ferraz de Vasconcelos", state: "SP", email: "",
+  };
+  const saved = await dispatch("save_student", s, { ...admin, action: "save_student" }, data);
+  assert.match(saved.message, /Aluno cadastrado pela equipe/);
+  assert.match(saved.message, /Aviso de autorização enfileirado para Mãe Fictícia/);
+  assert.doesNotMatch(saved.message, /Inscrição recebida/);
+  const queue = s.all("whatsapp_queue").filter((v) => v.event === "guardian_authorization");
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].student_id, saved.id);
+  assert.equal(queue[0].to, "11999990021");
+  assert.match(queue[0].body, /Aluno Manual Fictício/);
+  // Editar não enfileira de novo e avisa que já estava na fila.
+  const edited = await dispatch("save_student", s, { ...admin, action: "save_student" }, { ...data, id: saved.id });
+  assert.match(edited.message, /já estava na fila/);
+  assert.equal(s.all("whatsapp_queue").filter((v) => v.event === "guardian_authorization").length, 1);
+  // Duplicado em linguagem de equipe, sem texto público.
+  await assert.rejects(
+    dispatch("save_student", s, { ...admin, action: "save_student" }, { ...data, name: "Outro Nome" }),
+    (e) => /Abra o cadastro existente/.test(e.message) && !/fique tranquilo/.test(e.message),
+  );
+});

@@ -17,6 +17,7 @@ async function fixture() {
   s.add("classes", { name: "3º A", school_id: 1 });
   for (const key of ["registration_open", "authorization_open", "contracts_open", "guests_open"])
     setSetting(s, key, "1", 2027);
+  setSetting(s, "public_base_url", "https://example.test", 2027);
   const dataDir = await mkdtemp(join(tmpdir(), "se-ligue-pre-"));
   return { s, dataDir };
 }
@@ -132,11 +133,13 @@ test("aluno completa com responsável → êxito + mensagem automática ao respo
   const guardian = s.all("whatsapp_queue").find((v) => v.event === "guardian_authorization");
   assert.equal(guardian.to, "11999990002");
   assert.match(guardian.body, /precisa preencher a autorização/);
-  // Quem avisa é o Se Ligue: sem botão de encaminhamento pro aluno,
-  // mas com nome/número do responsável pra tela de sucesso confirmar.
+  // Aviso ao responsável na fila da equipe (provedor não configurado):
+  // nome/número pra tela de sucesso confirmar, sem prometer envio.
   assert.equal(done.forward_whatsapp_url, undefined);
   assert.equal(done.guardian_name, "Responsável Fictício");
   assert.equal(done.guardian_whatsapp, "11999990002");
+  assert.equal(done.whatsapp_provider_configured, false);
+  assert.match(done.authorization_link, /^https:\/\/example\.test\/autorizacao/);
   // Completar de novo não duplica aluno nem mensagens.
   await assert.rejects(
     dispatch("pre_registration_complete", s, { ...pub, action: "pre_registration_complete" }, {
@@ -225,4 +228,93 @@ test("código pelo nome do arquivo e dedupe com aluno já inscrito online", asyn
   assert.equal(s.all("pre_registrations")[0].status, "already_enrolled");
   assert.equal(s.all("students").length, 1);
   assert.equal(s.all("whatsapp_queue").length, 0);
+});
+
+test("plaquinha repetida no upload avisa e não entra de novo na conferência", async () => {
+  const { s, dataDir } = await fixture();
+  const id = await uploadAndReview(s, dataDir);
+  const again = await dispatch(
+    "plaquinha_upload",
+    s,
+    admin(dataDir, { action: "plaquinha_upload", files: [file("IMG_0002.jpg")] }),
+    { codes: JSON.stringify(["SL27-0001"]), class_id: 1 },
+  );
+  assert.equal(again.created.length, 0);
+  assert.equal(again.duplicates.length, 1);
+  assert.equal(again.duplicates[0].existing_status, "pending_review");
+  assert.match(again.message, /repetida\(s\) não enviada\(s\) de novo/);
+  assert.match(again.message, /SL27-0001 \(já aguardando conferência, Aluna Fictícia\)/);
+  assert.equal(s.all("plaquinha_uploads").length, 1);
+  await dispatch("plaquinha_approve", s, admin(dataDir, { action: "plaquinha_approve" }), {
+    ids: JSON.stringify([id]),
+  });
+  const afterApprove = await dispatch(
+    "plaquinha_upload",
+    s,
+    admin(dataDir, { action: "plaquinha_upload", files: [file("IMG_0003.jpg")] }),
+    { codes: JSON.stringify(["SL27-0001"]), class_id: 1 },
+  );
+  assert.equal(afterApprove.created.length, 0);
+  assert.match(afterApprove.message, /já aprovada, pré-cadastro já gerado/);
+});
+
+test("OK em plaquinha repetida reaproveita pré-cadastro e contadores explicam a diferença", async () => {
+  const { s, dataDir } = await fixture();
+  const first = await uploadAndReview(s, dataDir);
+  await dispatch("plaquinha_approve", s, admin(dataDir, { action: "plaquinha_approve" }), {
+    ids: JSON.stringify([first]),
+  });
+  const up = await dispatch(
+    "plaquinha_upload",
+    s,
+    admin(dataDir, { action: "plaquinha_upload", files: [file("IMG_0010.jpg")] }),
+    { codes: JSON.stringify(["SL27-0002"]), class_id: 1 },
+  );
+  const second = up.created[0];
+  await dispatch("plaquinha_save", s, admin(dataDir, { action: "plaquinha_save" }), {
+    id: second, code: "SL27-0002", name: "Aluna Fictícia", class_id: 1,
+    whatsapp: "11999990001", whatsapp_owner: "aluno",
+  });
+  const ok = await dispatch("plaquinha_approve", s, admin(dataDir, { action: "plaquinha_approve" }), {
+    ids: JSON.stringify([second]),
+  });
+  assert.equal(ok.results[0].created, false);
+  assert.equal(ok.results[0].deduplicated, true);
+  assert.match(ok.message, /repetida\(s\): o pré-cadastro já existia e foi reaproveitado/);
+  assert.doesNotMatch(ok.message, /novo\(s\) gerado/);
+  assert.equal(s.all("pre_registrations").length, 1);
+  assert.equal(s.all("whatsapp_queue").length, 1);
+  const list = await dispatch("plaquinha_list", s, admin(dataDir, { write: false, action: "plaquinha_list" }), {});
+  assert.equal(list.totals.approved, 2);
+  assert.equal(list.totals.pre_registrations, 1);
+});
+
+test("erro de conferência em lote diz qual plaquinha e o motivo; conferência segue a ordem do lote", async () => {
+  const { s, dataDir } = await fixture();
+  const up = await dispatch(
+    "plaquinha_upload",
+    s,
+    admin(dataDir, {
+      action: "plaquinha_upload",
+      files: [file("a.jpg"), file("b.jpg"), file("c.jpg")],
+    }),
+    { codes: JSON.stringify(["SL27-0020", "SL27-0021", "SL27-0022"]), class_id: 1 },
+  );
+  const list = await dispatch("plaquinha_list", s, admin(dataDir, { write: false, action: "plaquinha_list" }), {});
+  assert.deepEqual(list.rows.map((r) => r.code), ["SL27-0020", "SL27-0021", "SL27-0022"]);
+  const [good, bad] = up.created;
+  await dispatch("plaquinha_save", s, admin(dataDir, { action: "plaquinha_save" }), {
+    id: good, code: "SL27-0020", name: "Aluna Boa Fictícia", class_id: 1,
+    whatsapp: "11999990030", whatsapp_owner: "aluno",
+  });
+  await dispatch("plaquinha_save", s, admin(dataDir, { action: "plaquinha_save" }), {
+    id: bad, code: "SL27-0021", name: "Aluno Sem Turma", class_id: "", school_id: "",
+    class_name: "", whatsapp: "11999990031", whatsapp_owner: "aluno",
+  });
+  const ok = await dispatch("plaquinha_approve", s, admin(dataDir, { action: "plaquinha_approve" }), {
+    ids: JSON.stringify([good, bad]),
+  });
+  assert.equal(ok.errors.length, 1);
+  assert.equal(ok.errors[0].code, "SL27-0021");
+  assert.match(ok.message, /SL27-0021 \(Aluno Sem Turma\) — Confira escola e turma/);
 });

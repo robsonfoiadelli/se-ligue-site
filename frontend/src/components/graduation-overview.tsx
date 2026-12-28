@@ -80,7 +80,11 @@ export function GraduationOverview() {
   const d = state.data,
     home = d.home || {},
     msg = home.messages,
-    msgProblems = msg ? Number(msg.failed || 0) + Number(msg.missing_phone || 0) : 0,
+    msgProblems = msg
+      ? Number(msg.failed || 0) +
+        Number(msg.missing_phone || 0) +
+        Number(msg.pending_configuration || 0)
+      : 0,
     empty =
       home.students &&
       !home.students.total &&
@@ -242,17 +246,28 @@ export function GraduationOverview() {
           >
             <div className="grid grid-cols-3 gap-4">
               <Stat label="na fila, aguardando envio" value={msg.queued} />
-              <Stat label="aguardando configuração" value={msg.pending_configuration} />
               <Stat
-                label="com problema (falhou ou sem telefone)"
+                label="aguardando configuração"
+                value={msg.pending_configuration}
+                tone={msg.pending_configuration ? 'text-red-700' : ''}
+              />
+              <Stat
+                label="com problema (falhou, sem telefone ou sem configuração)"
                 value={msgProblems}
                 tone={msgProblems ? 'text-red-700' : ''}
               />
             </div>
+            {msg.public_base_url_configured === false && (
+              <p className="text-sm font-medium text-red-800" role="alert">
+                Falta o endereço público do site: mensagens com link ficam pendentes de
+                configuração. Abra “Ver mensagens” e preencha o endereço para liberá-las.
+              </p>
+            )}
             {msgProblems > 0 ? (
               <p className="text-sm font-medium text-red-800">
-                {num(msg.failed)} mensagem(ns) falharam e {num(msg.missing_phone)} estão sem
-                telefone. Abra “Ver mensagens” para resolver.
+                {num(msg.failed)} mensagem(ns) falharam, {num(msg.missing_phone)} estão sem
+                telefone e {num(msg.pending_configuration)} aguardam configuração. Abra “Ver
+                mensagens” para resolver.
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
