@@ -14,6 +14,7 @@ import { Button } from './components/ui/button';
 import { boot } from './lib/api';
 import './index.css';
 import './panel-design.css';
+import './novo-design.css';
 import { PublicArt, Doodle } from './public-art';
 class Boundary extends React.Component<any, any> {
   state = { error: false };

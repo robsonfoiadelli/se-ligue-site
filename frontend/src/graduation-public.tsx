@@ -1,246 +1,248 @@
 import { EditablePublic } from './public-layout';
 import React from 'react';
-import { ArrowUpRight, GraduationCap, ShieldCheck, Camera, Users } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Check } from 'lucide-react';
 import { boot } from './lib/api';
 import { useQuery } from './components/shared';
-import { PublicArt, Doodle } from './public-art';
 import { PhotoGallery as Gallery } from './components/photo-gallery';
+import { PublicForms } from './public-forms';
+
+const fmtDate = (v: string) =>
+  new Date(v).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+
 export function GraduationPublic() {
   const h = boot.home,
     c = boot.content,
     catalog = useQuery('catalog'),
     cat = catalog.data || {},
     cfg = cat.public_config || {},
-    helpWhatsapp = cfg.help_whatsapp || c.whatsapp || '';
+    helpWhatsapp = cfg.help_whatsapp || c.whatsapp || '',
+    waHref = helpWhatsapp
+      ? 'https://wa.me/' + (helpWhatsapp.length <= 11 ? '55' : '') + helpWhatsapp
+      : '';
   const paths = [
     {
-      Icon: GraduationCap,
-      title: 'Sou aluno',
-      action: 'Fazer minha inscrição',
-      prepare: 'Tenha seu WhatsApp, endereço, escola, turma e contato do responsável.',
-      body: 'Cadastre o aluno, seu responsável, escola e turma para organizar a participação.',
-      href: 'inscricao',
-      windowKind: 'registration',
-      open: cat.registration_open,
-    },
-    {
-      Icon: ShieldCheck,
+      num: '01',
       title: 'Sou responsável',
+      body: 'Seu filho se inscreveu? Autorize a participação e libere as pulseiras da família.',
       action: 'Autorizar participação',
-      prepare: 'O aluno precisa estar inscrito. Tenha os dados dele e seus dados em mãos.',
-      body: 'Confira as condições e registre a autorização de participação.',
       href: 'autorizacao',
       windowKind: 'authorization',
       open: cat.authorization_open,
+      alt: false,
     },
     {
-      Icon: Camera,
-      title: 'Contratar fotos',
-      action: 'Contratar fotos',
-      prepare: 'Contratação separada da inscrição. Confira valores e condições.',
-      body: 'Conheça as opções, os valores e as condições antes de contratar.',
+      num: '02',
+      title: 'Quero as fotos',
+      body: 'Pacotes de fotos da formatura, com valores e condições claros antes de fechar.',
+      action: 'Ver pacotes de fotos',
       href: 'contratacao',
       windowKind: 'contracts',
       open: cat.contracts_open,
-    },
-    {
-      Icon: Users,
-      title: 'Cadastrar convidados',
-      action: 'Cadastrar convidados',
-      prepare: 'Primeiro, identifique o aluno. Depois informe os convidados.',
-      body: 'Encontre o aluno e informe seus convidados conforme as orientações da equipe.',
-      href: 'convidados-publico',
-      windowKind: 'guests',
-      open: cat.guests_open,
+      alt: true,
     },
   ];
-  const primaryPaths = paths.slice(0, 2),
-    secondaryPaths = [paths[3], paths[2]];
+  const marquee = 'Formatura gratuita · Pulseiras para a família · Fotos na escola · ';
   return (
     <EditablePublic>
-      <section className="public-page-hero sl-journey-hero">
-        <div className="space-y-5">
-          <span className="site-eyebrow">{c.eyebrow}</span>
-          <h1>{boot.title}</h1>
-          <p>Escolha quem você é e vá direto ao que precisa fazer.</p>
-          <div className="hero-actions">
-            <a className="site-button" href="#etapas-formatura">
-              O que você precisa fazer? <ArrowUpRight className="h-4 w-4" />
+      <section className="nd-hero">
+        <div className="nd-hero-photo" aria-hidden>
+          <img src={c.image || 'assets/home/turma.jpg'} alt="" />
+        </div>
+        <div className="nd-hero-inner">
+          <span className="nd-kicker">{c.eyebrow || 'Formatura Se Ligue'}</span>
+          <h1>
+            A formatura
+            <br />
+            do seu filho,
+            <br />
+            <em>sem</em> <span className="nd-solid">custo.</span>
+          </h1>
+          <p className="nd-hero-sub">
+            Inscrição gratuita, foto feita na escola e pulseiras para aluno, pai e mãe. Você faz
+            tudo por aqui, em poucos minutos, direto do celular.
+          </p>
+          <div className="nd-hero-cta">
+            <a className="site-button" href="#inscricao">
+              Fazer a inscrição <ArrowDown className="h-5 w-5" aria-hidden />
             </a>
-            <a className="site-text-link" href="./">
-              Conheça o Se Ligue
+            <a className="site-text-link" href="#como-funciona">
+              Como funciona
             </a>
           </div>
-        </div>
-        <div className="public-page-art">
-          {c.image ? <img src={c.image} alt={c.image_alt} /> : <PublicArt />}
-          <Doodle />
-        </div>
-      </section>
-      <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5" aria-label="Formatura gratuita">
-        <h2 className="text-xl font-semibold">A formatura é gratuita.</h2>
-        <p className="mt-2 text-sm leading-relaxed">
-          Fotos e convites extras são opcionais. As pulseiras do aluno, do pai e da mãe são
-          liberadas depois que o responsável autoriza a participação.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          {cfg.registration_deadline ? (
-            <span>Inscrições até {new Date(cfg.registration_deadline).toLocaleString('pt-BR')}</span>
-          ) : (
-            <span>Prazo de inscrição ainda não informado nesta página.</span>
-          )}
-          {cfg.authorization_deadline && (
-            <span>Autorizações até {new Date(cfg.authorization_deadline).toLocaleString('pt-BR')}</span>
-          )}
-          {helpWhatsapp ? (
-            <a className="font-medium text-emerald-800 underline" target="_blank" rel="noopener" href={'https://wa.me/' + (helpWhatsapp.length <= 11 ? '55' : '') + helpWhatsapp}>
-              Ajuda pelo WhatsApp
-            </a>
-          ) : (
+          <div className="nd-free" aria-label="Informações importantes">
             <span>
-              WhatsApp de ajuda ainda não informado aqui; em caso de dúvida, procure a equipe da
-              formatura na escola.
+              <b>Grátis</b> para escolas participantes
             </span>
+            {cfg.registration_deadline && (
+              <span>
+                Inscrições até <b>{fmtDate(cfg.registration_deadline)}</b>
+              </span>
+            )}
+            {cfg.authorization_deadline && (
+              <span>
+                Autorizações até <b>{fmtDate(cfg.authorization_deadline)}</b>
+              </span>
+            )}
+            <span>Fotos e convites extras são opcionais</span>
+          </div>
+        </div>
+        <div className="nd-marquee" aria-hidden>
+          <span className="nd-marquee-track">
+            {marquee.repeat(6)}
+            {marquee.repeat(6)}
+          </span>
+        </div>
+      </section>
+
+      <section className="nd-enroll" id="inscricao">
+        <div className="nd-enroll-inner">
+          <span className="site-eyebrow">Passo 1 · Aluno</span>
+          <h2>Inscreva o aluno agora.</h2>
+          <p className="nd-lead">
+            Tenha em mãos o WhatsApp do aluno, a escola, a turma e o contato do responsável.
+            Depois, a gente avisa o responsável para autorizar — você não precisa encaminhar nada.
+          </p>
+          <div className="nd-form-shell">
+            <PublicForms forcePage="inscricao" />
+          </div>
+        </div>
+      </section>
+
+      <section className="nd-paths" aria-label="Outros caminhos da formatura">
+        <div className="nd-paths-inner">
+          <span className="site-eyebrow">E depois?</span>
+          <h2>Quem mais está acessando?</h2>
+          <div className="nd-path-grid">
+            {paths.map((p) => (
+              <a
+                className={'nd-path' + (p.alt ? ' alt' : '')}
+                href={p.href}
+                key={p.href}
+                data-public-block={p.href}
+              >
+                <span className="nd-num" aria-hidden>
+                  {p.num}
+                </span>
+                <h3>{p.title}</h3>
+                <p>{p.body}</p>
+                {!catalog.loading && !catalog.error && p.open !== undefined && p.open !== null && (
+                  <span className="nd-state">
+                    {p.open
+                      ? cat.form_windows?.[p.windowKind]?.message || 'Formulário aberto'
+                      : cat.form_windows?.[p.windowKind]?.message || 'Envios fechados no momento'}
+                  </span>
+                )}
+                <span className="nd-go">
+                  {p.action} <ArrowUpRight className="h-5 w-5" aria-hidden />
+                </span>
+              </a>
+            ))}
+          </div>
+          <div className="nd-mini">
+            <a href="convidados-publico" data-public-block="convidados-publico">
+              Cadastrar convidados
+            </a>
+            <a href="familia">Acompanhar a inscrição</a>
+            {waHref && (
+              <a href={waHref} target="_blank" rel="noopener">
+                Ajuda pelo WhatsApp
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="nd-section" id="como-funciona">
+        <div className="nd-section-inner">
+          <span className="site-eyebrow">Sem complicação</span>
+          <h2>Como funciona</h2>
+          <p className="nd-lead" style={{ color: 'var(--nd-muted)', marginTop: '1rem', maxWidth: '42rem', lineHeight: 1.65 }}>
+            {boot.intro}
+          </p>
+          {c.steps?.length > 0 && (
+            <div className="nd-steps">
+              {c.steps.map((s: any, i: number) => (
+                <article className="nd-step" key={i}>
+                  <b>{String(i + 1).padStart(2, '0')}</b>
+                  <div>
+                    <h3>{s.title}</h3>
+                    <p>{s.body}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <div className="nd-free" style={{ marginTop: '2rem' }}>
+            {[
+              'Pulseiras do aluno, do pai e da mãe após a autorização',
+              'Foto oficial feita na escola',
+              'Cerimônia organizada pela equipe Se Ligue',
+            ].map((t) => (
+              <span key={t} style={{ color: 'var(--nd-ink)', borderColor: 'var(--nd-ink)', background: '#fff' }}>
+                <Check className="inline h-4 w-4" aria-hidden /> {t}
+              </span>
+            ))}
+          </div>
+          {(c.overview_title || c.overview) && (
+            <div style={{ marginTop: '2.5rem', maxWidth: '44rem' }}>
+              <h2 style={{ fontSize: '1.6rem' }}>{c.overview_title}</h2>
+              <p style={{ color: 'var(--nd-muted)', lineHeight: 1.7, marginTop: '.6rem', whiteSpace: 'pre-wrap' }}>
+                {c.overview}
+              </p>
+            </div>
           )}
         </div>
       </section>
-      <section
-        className="public-steps space-y-5"
-        data-public-block="graduation-paths"
-        id="etapas-formatura"
-      >
-        <span className="site-eyebrow">ESCOLHA O QUE PRECISA FAZER</span>
-        <h2>Quem está acessando?</h2>
-        <div className="graduation-paths sl-journey-paths">
-          {primaryPaths.map(({ Icon, title, body, prepare, action, href, open, windowKind }) => (
-            <article key={href} data-public-block={href}>
-              <Icon className="h-7 w-7" aria-hidden />
-              <h3>{title}</h3>
-              <p>{body}</p>
-              <p className="sl-journey-prepare">{prepare}</p>
-              {open !== undefined && open !== null && !catalog.loading && !catalog.error && (
-                <span className="graduation-state">
-                  {open
-                    ? cat.form_windows?.[windowKind]?.message || 'Formulário aberto'
-                    : cat.form_windows?.[windowKind]?.message ||
-                      'Envios fechados no momento'}
-                </span>
-              )}
-              <a className="site-text-link" href={href}>
-                {action} <ArrowUpRight className="h-4 w-4" />
-              </a>
-            </article>
-          ))}
-        </div>
-        <div className="sl-journey-secondary" aria-label="Outras opções da formatura">
-          {secondaryPaths.map(({ title, href }) => (
-            <a className="site-button" href={href} key={href} data-public-block={href}>
-              {title} <ArrowUpRight className="h-4 w-4" />
-            </a>
-          ))}
-        </div>
-      </section>
-      <section className="sl-journey-details" data-public-block="public-overview">
-        <h2>Sobre a formatura e como funciona</h2>
-        <p className="sl-journey-note">{boot.intro}</p>
-        <h2>{c.overview_title}</h2>
-        <p>{c.overview}</p>
-      </section>
-      <section className="sl-journey-details" data-public-block="graduation-more">
-        <h2>Mais informações e registros das formaturas</h2>
-        {c.steps.length > 0 && (
-          <section className="public-steps space-y-5">
-            <h2>{c.steps_title}</h2>
-            <div className="grid gap-4 md:grid-cols-3">
-              {c.steps.map((s: any, i: number) => (
-                <article className="public-step" key={i}>
-                  <p>{String(i + 1).padStart(2, '0')}</p>
-                  <h3>{s.title}</h3>
-                  <p className="mt-3 text-sm text-muted-foreground">{s.body}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-        {h.sections.video && (h.video_url || h.video_poster) && (
-          <section className="graduation-film">
-            <span className="site-eyebrow">FORMATURAS SE LIGUE</span>
-            <h2>{h.video_title}</h2>
-            <p>{h.video_intro}</p>
-            <div className="video-stage">
-              {h.video_url ? (
-                <video
-                  controls
-                  playsInline
-                  preload="none"
-                  poster={h.video_poster}
-                  aria-label={h.video_caption}
-                >
-                  <source src={h.video_url} />
-                </video>
-              ) : (
-                <img src={h.video_poster} alt={h.video_caption} />
-              )}
-            </div>
-          </section>
-        )}
-        {h.sections.impact && (
-          <section data-public-block="graduation-impact" className="public-overview">
-            <div>
-              <h2>{h.impact_title}</h2>
-              <p className="mt-4 text-3xl font-bold">{h.impact_number}</p>
-              <p className="text-sm">{h.impact_label}</p>
-            </div>
-            <p className="text-sm leading-relaxed">{h.impact_text}</p>
-          </section>
-        )}
-        {h.sections.values && h.values.length > 0 && (
-          <section data-public-block="home-values" className="site-section">
-            <span className="site-eyebrow">{h.values_eyebrow}</span>
-            <h2 className="mb-8 text-3xl font-semibold">{h.values_title}</h2>
-            <div className="values-grid">
-              {h.values.map((v: any, i: number) => (
-                <article className="value-card" key={i}>
-                  <span className="value-number">{v.number}</span>
-                  <h3>{v.title}</h3>
-                  <p>{v.text}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-      </section>
+
       {h.sections.gallery && h.gallery.length > 0 && (
-        <section className="home-gallery site-section">
-          <div className="gallery-heading">
-            <span className="site-eyebrow">{h.gallery_eyebrow}</span>
+        <section className="nd-section dark nd-gallery">
+          <div className="nd-section-inner">
+            <span className="site-eyebrow">{h.gallery_eyebrow || 'Momentos'}</span>
             <h2>{h.gallery_title}</h2>
-            <p>{h.gallery_intro}</p>
+            <p style={{ color: '#cfe0c8', marginTop: '.8rem', maxWidth: '38rem', lineHeight: 1.65 }}>
+              {h.gallery_intro}
+            </p>
+            <div style={{ marginTop: '2rem' }}>
+              <Gallery items={h.gallery.filter((p: any) => !p.src.startsWith('assets/fejef/'))} />
+            </div>
           </div>
-          <Gallery items={h.gallery.filter((p: any) => !p.src.startsWith('assets/fejef/'))} />
         </section>
       )}
-      {c.faq.length > 0 && (
-        <section className="public-faq">
-          <h2>{c.faq_title}</h2>
-          {c.faq.map((f: any, i: number) => (
-            <details key={i}>
-              <summary>{f.question}</summary>
-              <p>{f.answer}</p>
-            </details>
-          ))}
+
+      {c.faq?.length > 0 && (
+        <section className="nd-section nd-faq">
+          <div className="nd-section-inner" style={{ maxWidth: '52rem' }}>
+            <span className="site-eyebrow">Dúvidas</span>
+            <h2>{c.faq_title || 'Perguntas frequentes'}</h2>
+            <div style={{ marginTop: '1.5rem' }}>
+              {c.faq.map((f: any, i: number) => (
+                <details key={i}>
+                  <summary>{f.question}</summary>
+                  <p>{f.answer}</p>
+                </details>
+              ))}
+            </div>
+            {waHref ? (
+              <p style={{ marginTop: '2rem' }}>
+                <a className="site-button" href={waHref} target="_blank" rel="noopener">
+                  Falar com a organização <ArrowUpRight className="h-5 w-5" aria-hidden />
+                </a>
+              </p>
+            ) : (
+              <p style={{ marginTop: '2rem', color: 'var(--nd-muted)' }}>
+                WhatsApp de ajuda ainda não informado aqui; em caso de dúvida, procure a equipe da
+                formatura na escola.
+              </p>
+            )}
+          </div>
         </section>
       )}
-      {helpWhatsapp && (
-        <a
-          className="site-button"
-          href={'https://wa.me/' + (helpWhatsapp.length <= 11 ? '55' : '') + helpWhatsapp}
-          target="_blank"
-          rel="noopener"
-        >
-          Falar com a organização <ArrowUpRight className="h-4 w-4" />
+
+      <div className="nd-sticky-cta">
+        <a href="#inscricao">
+          Fazer a inscrição <ArrowDown className="h-5 w-5" aria-hidden />
         </a>
-      )}
+      </div>
     </EditablePublic>
   );
 }

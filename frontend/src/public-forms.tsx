@@ -716,12 +716,13 @@ export function PublicConfirmation({
     </Modal>
   );
 }
-export function PublicForms() {
+export function PublicForms({ forcePage }: { forcePage?: string } = {}) {
   const [generation, setGeneration] = useState(0),
     [result, setResult] = useState<any>(null);
   return (
     <>
       <PublicSubmission
+        forcePage={forcePage}
         key={generation}
         onDone={(r) => {
           setResult(r);
@@ -733,9 +734,9 @@ export function PublicForms() {
           result={result}
           onClose={() => setResult(null)}
           nextActions={
-            boot.page === 'inscricao'
+            (forcePage || boot.page) === 'inscricao'
               ? []
-              : boot.page === 'autorizacao'
+              : (forcePage || boot.page) === 'autorizacao'
                 ? [
                     { href: 'contratacao?season=' + season, label: 'Ver pacotes de fotos (opcional)' },
                     { href: 'formatura?season=' + season, label: 'Voltar às opções' },
@@ -743,7 +744,7 @@ export function PublicForms() {
                 : [{ href: 'formatura?season=' + season, label: 'Voltar às opções' }]
           }
           shareText={
-            boot.page === 'inscricao'
+            (forcePage || boot.page) === 'inscricao'
               ? 'Fiz a inscrição para a formatura. Para confirmar, o responsável precisa autorizar aqui: ' +
                 (result.authorization_link?.startsWith('http')
                   ? result.authorization_link
@@ -755,8 +756,8 @@ export function PublicForms() {
     </>
   );
 }
-function PublicSubmission({ onDone }: any) {
-  const page = boot.page,
+function PublicSubmission({ onDone, forcePage }: any) {
+  const page = forcePage || boot.page,
     register = page === 'inscricao',
     guest = page === 'convidados-publico',
     contract = page === 'contratacao',
