@@ -60,7 +60,7 @@ export function GraduationOverview() {
       {funnel.data && (
         <Card>
           <CardHeader>
-            <CardTitle>Funil total da temporada</CardTitle>
+            <CardTitle>Como está a temporada</CardTitle>
             <CardDescription>
               Todas as escolas e turmas somadas, da lista oficial às pulseiras retiradas.
             </CardDescription>

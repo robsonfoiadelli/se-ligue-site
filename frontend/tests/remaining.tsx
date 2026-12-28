@@ -212,11 +212,11 @@ await value('district', 'Centro');
 await value('street', 'Rua Teste');
 await value('number', '42');
 await click('Continuar →');
-await click('Concluir envio');
+await click('Enviar inscrição');
 assert(!calls.some((c) => c.a === 'register'));
 for (const name of ['data_consent', 'site_terms'])
   await act(async () => document.querySelector<HTMLInputElement>('[name=' + name + ']')!.click());
-await click('Concluir envio');
+await click('Enviar inscrição');
 const saved = calls.find((c) => c.a === 'register');
 assert.equal(saved.body.guardian_name, 'Responsável Público');
 assert.equal(saved.body.school_id, '1');

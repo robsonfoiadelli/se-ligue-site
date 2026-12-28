@@ -245,9 +245,6 @@ function PublicAppInner() {
                 <Doodle />
               </div>
             </section>
-            {['inscricao', 'autorizacao', 'contratacao'].includes(boot.page) && (
-              <AdditionalInformation content={c} expanded />
-            )}
             <section
               id="formulario"
               className="public-form scroll-mt-6 space-y-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-8"
@@ -266,9 +263,7 @@ function PublicAppInner() {
                 <Family />
               )}
             </section>
-            {!['inscricao', 'autorizacao', 'contratacao'].includes(boot.page) && (
-              <AdditionalInformation content={c} expanded={false} />
-            )}
+            <AdditionalInformation content={c} expanded={false} />
             {c?.faq?.length > 0 && (
               <section className="public-faq space-y-3">
                 <h2 className="text-xl font-semibold">{c.faq_title}</h2>

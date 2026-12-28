@@ -281,7 +281,7 @@ await click('Cadastros');
 await link('#students');
 assert.match(
   document.querySelector('[aria-label="Resumo de alunos"]')!.textContent!,
-  /200.*alunos.*20.*alunos/,
+  /200 alunos nesta temporada/,
 );
 const search = document.querySelector<HTMLInputElement>(
   '[aria-label="Buscar aluno por nome ou WhatsApp"]',
@@ -296,7 +296,7 @@ await act(async () => {
 await settle(420);
 assert.match(
   document.querySelector('[aria-label="Resumo de alunos"]')!.textContent!,
-  /Resultado dos filtros.*3.*alunos/,
+  /3 alunos com os filtros escolhidos/,
 );
 assert(
   document

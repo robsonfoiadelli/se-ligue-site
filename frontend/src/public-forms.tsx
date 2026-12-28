@@ -96,7 +96,7 @@ export function PublicWizard({
                 <button
                   aria-label={`${i + 1}. ${s.title}`}
                   data-step={i + 1}
-                  className="rounded-full border bg-white px-3 py-1.5 text-xs"
+                  className="min-h-11 rounded-full border bg-white px-3 py-1.5 text-xs"
                   type="button"
                   aria-current={i === index ? 'step' : undefined}
                   disabled={busy || i > index}
@@ -169,7 +169,7 @@ export function LegalConsent({ action, image = false }: any) {
         </a>{' '}
         e a{' '}
         <a href={'lgpd?season=' + season} target="_blank" rel="noopener" className="underline">
-          Central LGPD
+          Privacidade e seus dados
         </a>
         .
       </p>
@@ -212,9 +212,6 @@ export function LegalConsent({ action, image = false }: any) {
               Conferir condições específicas
             </a>
           )}
-          <p>
-            Versão: {l.version.slice(0, 12)} · {l.published_at}
-          </p>
           {image && (
             <>
               <input type="hidden" name="image_version" value={l.version} />
@@ -312,7 +309,9 @@ export function StudentPicker({
         type="search"
         minLength={2}
         pattern={student ? undefined : '(?!)'}
-        title="Pesquise e selecione o aluno nos resultados."
+        title="Digite pelo menos 2 letras e toque no nome do aluno nos resultados."
+        onInvalid={(e: any) => e.currentTarget.setCustomValidity('Selecione o aluno tocando no nome dele nos resultados.')}
+        onInput={(e: any) => e.currentTarget.setCustomValidity('')}
         value={student?.name || q}
         disabled={!cls}
         onChange={(e: any) => {
@@ -321,6 +320,13 @@ export function StudentPicker({
         }}
       />
       <input name="student_id" type="hidden" value={student?.id || ''} />
+      {!student && (
+        <p className="text-sm text-muted-foreground">
+          {cls
+            ? 'Digite pelo menos 2 letras do nome e toque no aluno nos resultados.'
+            : 'Escolha a escola e a turma primeiro; depois busque o aluno pelo nome.'}
+        </p>
+      )}
       {student ? (
         <p className="rounded-lg bg-emerald-50 p-3 text-sm">Aluno selecionado: {student.name}</p>
       ) : query === q && q.length >= 2 && cls ? (
@@ -334,8 +340,11 @@ export function StudentPicker({
               <button
                 type="button"
                 key={s.id}
-                className="block w-full px-3 py-3 text-left text-sm hover:bg-sky-50"
+                className="block min-h-11 w-full px-3 py-3 text-left text-base hover:bg-sky-50"
                 onClick={() => {
+                  document
+                    .querySelector<HTMLInputElement>('[name="student_search"]')
+                    ?.setCustomValidity('');
                   setStudent(s);
                   setQ('');
                 }}
@@ -344,7 +353,7 @@ export function StudentPicker({
               </button>
             ))
           ) : (
-            <p className="p-3 text-sm">Nenhum aluno nesta turma.</p>
+            <p className="p-3 text-sm">Não encontramos esse aluno. Confira se a escola e a turma estão certas e tente só o primeiro nome. Se continuar sem aparecer, fale com a equipe pelo WhatsApp de ajuda no topo desta página.</p>
           )}
         </div>
       ) : null}
@@ -369,7 +378,7 @@ export function TextLinks({ text }: any) {
   );
 }
 export const formatPublicDate = (value: string) =>
-  value ? new Date(value).toLocaleString('pt-BR') : '';
+  value ? new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 export function PublicNotice({ catalog, page }: any) {
   const cfg = catalog?.public_config || {},
     deadline =
@@ -389,7 +398,7 @@ export function PublicNotice({ catalog, page }: any) {
       </p>
       {(deadline || help) && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">
-          {deadline && <span>Prazo: {formatPublicDate(deadline)}</span>}
+          {deadline && <span>Prazo desta etapa: {formatPublicDate(deadline)}</span>}
           {help && (
             <a
               className="font-medium underline"
@@ -441,7 +450,7 @@ export function PublicConfirmation({
                 else await navigator.clipboard.writeText(shareText);
               }}
             >
-              Compartilhar com o responsável
+              Enviar para o responsável autorizar
             </Button>
           )}
           {config?.show_group !== false && result.group?.url && (
@@ -483,8 +492,10 @@ export function PublicForms() {
           result={result}
           onClose={() => setResult(null)}
           nextActions={
-            boot.page === 'inscricao'
-              ? [{ href: 'autorizacao?season=' + season, label: 'Autorizar participação agora' }]
+            result.from_pre
+              ? []
+              : boot.page === 'inscricao'
+              ? []
               : boot.page === 'autorizacao'
                 ? [
                     { href: 'contratacao?season=' + season, label: 'Ver pacotes de fotos (opcional)' },
@@ -493,7 +504,7 @@ export function PublicForms() {
                 : [{ href: 'formatura?season=' + season, label: 'Voltar às opções' }]
           }
           shareText={
-            boot.page === 'inscricao'
+            boot.page === 'inscricao' && !result.from_pre
               ? 'Fiz a inscrição para a formatura. Para confirmar, o responsável precisa autorizar aqui: ' +
                 new URL('autorizacao?season=' + season, location.href).href
               : ''
@@ -524,7 +535,8 @@ function PublicSubmission({ onDone }: any) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [reuseGuardian, setReuseGuardian] = useState(true),
-    [reuseAddress, setReuseAddress] = useState(true);
+    [reuseAddress, setReuseAddress] = useState(true),
+    [summary, setSummary] = useState<any>({});
   useEffect(() => {
     if (pre) {
       setSchool(String(pre.school_id || ''));
@@ -671,6 +683,11 @@ function PublicSubmission({ onDone }: any) {
               title: 'Convidados',
               body: (
                 <div className="space-y-4">
+                  <p className="rounded-lg bg-amber-50 p-3 text-sm">
+                    Este cadastro só registra os nomes: não emite ingresso nem confirma pagamento.
+                    Limite de {cat.max_extra_guests} convidados extras por aluno. O WhatsApp de
+                    cada convidado é para a equipe falar com ele se precisar.
+                  </p>
                   {guests.map((n, i) => (
                     <fieldset key={n} className="space-y-4 rounded-xl border p-4">
                       <legend className="px-2">Convidado {i + 1}</legend>
@@ -689,7 +706,7 @@ function PublicSubmission({ onDone }: any) {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={guests.length >= 30}
+                    disabled={guests.length >= (cat.max_extra_guests || 30)}
                     onClick={() => {
                       setGuests([...guests, next]);
                       setNext(next + 1);
@@ -785,12 +802,12 @@ function PublicSubmission({ onDone }: any) {
             body: (
               <div className="grid gap-4 sm:grid-cols-2">
                 {cat.packages.map((p) => (
-                  <label key={p.id} className="space-y-3 rounded-xl border p-4">
+                  <label key={p.id} className="space-y-3 rounded-xl border p-4 has-[:checked]:border-sky-600 has-[:checked]:bg-sky-50 has-[:checked]:ring-2 has-[:checked]:ring-sky-200">
                     <input type="radio" name="package_id" value={p.id} required />
                     <strong className="block">{p.name}</strong>
                     <p className="whitespace-pre-wrap text-sm">{p.description}</p>
                     <p className="font-semibold">{money(p.price)}</p>
-                    <p className="text-xs">
+                    <p className="text-sm">
                       Entrada: {money(p.entry_amount)} · Saldo:{' '}
                       {money(Number(p.price) - Number(p.entry_amount))}
                     </p>
@@ -805,6 +822,59 @@ function PublicSubmission({ onDone }: any) {
       title: 'Conferir e enviar',
       body: (
         <div className="space-y-4">
+          <div className="space-y-2 rounded-xl border bg-slate-50 p-4 text-sm">
+            <p className="font-semibold">Confira antes de enviar</p>
+            <ul className="space-y-1">
+              <li>
+                Escola e turma:{' '}
+                <strong>
+                  {cat.schools.find((x: any) => String(x.id) === school)?.name || '—'} ·{' '}
+                  {cat.classes.find((x: any) => String(x.id) === cls)?.name || '—'}
+                </strong>
+              </li>
+              {(student?.name || summary.name) && (
+                <li>
+                  Aluno: <strong>{student?.name || summary.name}</strong>
+                </li>
+              )}
+              {(summary.guardian_name || summary.guardian) && (
+                <li>
+                  Responsável: <strong>{summary.guardian_name || summary.guardian}</strong>
+                </li>
+              )}
+              {(summary.guardian_whatsapp || summary.whatsapp) && (
+                <li>
+                  WhatsApp do responsável:{' '}
+                  <strong className="text-base">
+                    {summary.guardian_whatsapp || summary.whatsapp}
+                  </strong>{' '}
+                  — é para este número que a equipe vai falar. Confira dígito por dígito.
+                </li>
+              )}
+              {contract && summary.package_id && (
+                <li>
+                  Pacote:{' '}
+                  <strong>
+                    {cat.packages.find((x: any) => String(x.id) === String(summary.package_id))
+                      ?.name || '—'}{' '}
+                    ·{' '}
+                    {money(
+                      cat.packages.find((x: any) => String(x.id) === String(summary.package_id))
+                        ?.price || 0,
+                    )}
+                  </strong>
+                </li>
+              )}
+              {guest && (
+                <li>
+                  Convidados: <strong>{guests.length}</strong>
+                </li>
+              )}
+            </ul>
+            <p className="text-muted-foreground">
+              Algo errado? Volte nas etapas acima e corrija antes de enviar.
+            </p>
+          </div>
           {register ? (
             <label className="flex gap-3 text-sm">
               <input type="checkbox" name="data_consent" value="1" required />
@@ -822,10 +892,12 @@ function PublicSubmission({ onDone }: any) {
                 {boot.legal?.conditions[contract ? 'photos' : 'participation'] ||
                   (contract ? cat.contract_terms : cat.authorization_terms)}
               </p>
-              <label className="block space-y-2 text-sm">
-                Observações · opcional
-                <Textarea name="notes" maxLength={5000} />
-              </label>
+              <details className="rounded-lg border p-3 text-sm">
+                <summary className="min-h-11 cursor-pointer font-medium">
+                  Adicionar observação (opcional)
+                </summary>
+                <Textarea name="notes" maxLength={5000} className="mt-2" />
+              </details>
               <Field label="Assinatura: nome completo do responsável" name="signature" />
               <label className="flex gap-3 text-sm">
                 <input type="checkbox" name="responsible" value="1" required />
@@ -842,19 +914,59 @@ function PublicSubmission({ onDone }: any) {
       ),
     },
   ];
+  const orderedSteps = contract
+    ? [
+        ...steps.filter((x: any) => x.title === 'Pacote de fotos'),
+        ...steps.filter((x: any) => x.title !== 'Pacote de fotos'),
+      ]
+    : steps;
   return (
-    <div className="space-y-5">
+    <div
+      className="space-y-5"
+      onInput={(e: any) => {
+        const f = e.target?.form;
+        if (!f) return;
+        const data: any = {};
+        new FormData(f).forEach((v, k) => {
+          data[k] = v;
+        });
+        setSummary(data);
+      }}
+      onChange={(e: any) => {
+        const f = e.target?.form;
+        if (!f) return;
+        const data: any = {};
+        new FormData(f).forEach((v, k) => {
+          data[k] = v;
+        });
+        setSummary(data);
+      }}
+    >
       <PublicNotice catalog={cat} page={page} />
+      {preToken && pre && (
+        <p className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
+          <strong>Já preenchemos com os dados da foto na escola.</strong> Confira nome, escola,
+          turma e WhatsApp e complete o que faltar.
+        </p>
+      )}
       <PublicWizard
       draftKey={register ? 'public-student' : undefined}
       onRestore={(v: any) => {
         setSchool(v.school_id || '');
         setCls(v.class_id || '');
       }}
-      steps={steps}
+      steps={orderedSteps}
       busy={busy}
       error={error}
-      submit="Concluir envio"
+      submit={
+        register
+          ? 'Enviar inscrição'
+          : guest
+            ? 'Cadastrar convidados'
+            : contract
+              ? 'Contratar pacote'
+              : 'Autorizar participação'
+      }
       onSubmit={async (f) => {
         setBusy(true);
         setError('');
@@ -878,6 +990,7 @@ function PublicSubmission({ onDone }: any) {
               who = [result.guardian_name, result.guardian_whatsapp]
                 .filter(Boolean)
                 .join(' · ');
+            result.from_pre = true;
             result.next_body =
               'Já avisamos por você: o Se Ligue enviou automaticamente a mensagem de autorização' +
               (who ? ` para ${who}` : ' para o responsável informado') +

@@ -109,14 +109,14 @@ export function GraduationOps({ catalog, can, notify, mode }: any) {
           ['wristbands', 'Retirada de pulseiras'],
           ...(can('students') ? [['plaquinhas', 'Pré-cadastro por QR Code']] : []),
           ['official', 'Lista oficial'],
-          ...(boot.user.role === 'admin' ? [['config', 'Configurações']] : []),
+          ...(boot.user.role === 'admin' ? [['config', 'Prazos e retirada']] : []),
         ].map(([id, label]) => (
           <Button key={id} aria-pressed={tab === id} variant={tab === id ? 'default' : 'outline'} onClick={() => setTab(id)}>
             {label}
           </Button>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">{({ funnel: "Acompanhe os números e encontre quem ainda precisa concluir uma etapa.", wristbands: "Localize o aluno e registre as retiradas das pulseiras.", plaquinhas: "Envie as fotos, confira os dados e libere o pré-cadastro.", official: "Use a lista quando a escola disponibilizar os nomes. Ela não é obrigatória.", config: "Defina os locais e prazos da temporada. Os modelos de mensagens estão em Comunicações." } as Record<string,string>)[tab]}</p></>}
+      <p className="text-sm text-muted-foreground">{({ funnel: "Acompanhe os números e encontre quem ainda precisa concluir uma etapa.", wristbands: "Localize o aluno e registre as retiradas das pulseiras.", plaquinhas: "Envie as fotos, confira os dados e libere o pré-cadastro.", official: "Use a lista quando a escola disponibilizar os nomes. Ela não é obrigatória.", config: "Defina os locais e prazos da temporada. Os textos das mensagens estão em WhatsApp." } as Record<string,string>)[tab]}</p></>}
       {tab !== 'config' && tab !== 'communication' && <Filters catalog={catalog} school={school} setSchool={setSchool} cls={cls} setCls={setCls} />}
       {tab === 'funnel' && (
         <Funnel state={funnel} school={school} cls={cls} />
@@ -150,7 +150,7 @@ function Funnel({ state, school, cls }: any) {
     );
   return (
     <div className="space-y-5">
-      <Block title="Funil total da temporada (todas as escolas)">
+      <Block title="Como está a temporada (todas as escolas)">
         <SeasonFunnel totals={d.totals} meta={d.official_meta} season={d.season} />
       </Block>
       <Block title="Por turma">
@@ -180,12 +180,12 @@ function Funnel({ state, school, cls }: any) {
       <Block title="Quem precisa de atenção">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
-            <SelectField label="Tipo de pendência" name="pendency" value={pendency} onChange={(e:any)=>setPendency(e.target.value)}>
+            <SelectField label="O que você quer resolver?" name="pendency" value={pendency} onChange={(e:any)=>setPendency(e.target.value)}>
               {Object.entries(pendencyLabels).map(([id,label]:any)=><option key={id} value={id}>{label} ({d.pendencies[id]?.length || 0})</option>)}
             </SelectField>
           </div>
           <Button variant="outline" disabled={!pending.length} onClick={() => downloadCsv('pendencias-' + pendency + '.csv', pending)}>
-            Exportar CSV
+            Baixar lista (CSV)
           </Button>
         </div>
         <ul className="divide-y text-sm">
@@ -196,7 +196,7 @@ function Funnel({ state, school, cls }: any) {
             </li>
           ))}
         </ul>
-        {pending.length > 200 && <p className="text-xs">Mostrando 200; exporte o CSV para a lista completa.</p>}
+        {pending.length > 200 && <p className="text-xs">Mostrando 200; baixe a lista completa.</p>}
         {!pending.length && <p className="text-sm text-emerald-700">Nenhuma pendência neste filtro.</p>}
       </Block>
     </div>

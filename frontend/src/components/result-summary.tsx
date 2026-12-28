@@ -13,36 +13,30 @@ export function ResultSummary({
     <section
       aria-label={'Resumo de ' + label}
       aria-busy={loading}
-      className="grid gap-3 sm:grid-cols-2"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border bg-white px-4 py-3"
     >
-      <div className="rounded-xl border bg-white p-4">
-        <p className="text-xs text-muted-foreground">Total na temporada</p>
-        <p className="mt-2 text-2xl font-semibold">
-          {loading || !m ? '—' : n(m.season_people)}{' '}
-          <span className="text-sm font-normal text-muted-foreground">{label}</span>
+      <p role="status" className="text-base">
+        <strong className="text-xl">{loading || !m ? '—' : n(active ? m.people : m.season_people)}</strong>{' '}
+        {label}
+        {active ? ' com os filtros escolhidos' : ' nesta temporada'}
+      </p>
+      {active && m && !loading && (
+        <p className="text-sm text-muted-foreground">de {n(m.season_people)} no total</p>
+      )}
+      {guests && m && !loading && (
+        <p className="text-sm text-muted-foreground">
+          {n(m.records)} cadastros · conta a quantidade de convidados de cada cadastro
         </p>
-      </div>
-      <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-sky-800">
-            {active ? 'Resultado dos filtros' : 'Resultado atual'}
-          </p>
-          {active && onClear && (
-            <button type="button" className="text-xs text-sky-700 underline" onClick={onClear}>
-              Limpar filtros
-            </button>
-          )}
-        </div>
-        <p role="status" className="mt-2 text-2xl font-semibold">
-          {loading || !m ? '—' : n(m.people)}{' '}
-          <span className="text-sm font-normal text-muted-foreground">{label}</span>
-        </p>
-        {guests && m && !loading && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {n(m.records)} cadastros · considera a quantidade de convidados de cada cadastro
-          </p>
-        )}
-      </div>
+      )}
+      {active && onClear && (
+        <button
+          type="button"
+          className="min-h-11 text-sm font-medium text-sky-700 underline"
+          onClick={onClear}
+        >
+          Limpar filtros
+        </button>
+      )}
     </section>
   );
 }

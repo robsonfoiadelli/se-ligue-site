@@ -199,19 +199,6 @@ export function Records({ kind, catalog, can, notify }: any) {
       />
       <Card>
         <CardContent className="space-y-3">
-          <ListTools
-            name={kind}
-            filters={filters}
-            onApply={(v: any) => {
-              setFilters({ ...filters, ...v });
-              setPage(1);
-            }}
-            pageSize={pageSize}
-            onPageSize={(v: number) => {
-              setPageSize(v);
-              setPage(1);
-            }}
-          />
           <div className="grid gap-4 md:grid-cols-3">
             <div className="relative">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -256,13 +243,26 @@ export function Records({ kind, catalog, can, notify }: any) {
                 ))}
             </PanelSelect>
           </div>
+          <ListTools
+            name={kind}
+            filters={filters}
+            onApply={(v: any) => {
+              setFilters({ ...filters, ...v });
+              setPage(1);
+            }}
+            pageSize={pageSize}
+            onPageSize={(v: number) => {
+              setPageSize(v);
+              setPage(1);
+            }}
+          />
           <details
             className="sl-advanced-filters rounded-lg border px-3 py-2"
             open={advancedOpen}
             onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
           >
             <summary className="cursor-pointer">
-              Mais filtros e ordenação
+              Outros filtros (situação, autorização, etiquetas)
               {filters.status || filters.tag || filters.authorization ? ' · filtros ativos' : ''}
             </summary>
             <div className="mt-3 space-y-3">
