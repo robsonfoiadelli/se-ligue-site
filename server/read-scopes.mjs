@@ -10,6 +10,8 @@ const graduation = [
   "official_students",
   "wristbands",
   "whatsapp_queue",
+  "plaquinha_uploads",
+  "pre_registrations",
   "free_groups",
   "events",
 ];
@@ -70,6 +72,9 @@ const scopes = {
   whatsapp_queue_list: ["whatsapp_queue", "students"],
   official_students_list: graduation,
   graduation_funnel: graduation,
+  plaquinha_list: graduation,
+  plaquinha_photo: ["plaquinha_uploads"],
+  pre_registration_get: ["pre_registrations"],
 };
 export function readBuckets(action, data = {}) {
   if (

@@ -42,6 +42,23 @@ test("leituras projetadas das tabelas são iguais às completas, não carregam a
         raw: { nome: "Registro fictício", body: "texto ".repeat(1000) },
         source_table: "wp_teste",
       });
+      s.add("plaquinha_uploads", {
+        season: 2026,
+        code: "SL27-0001",
+        name: "Pessoa teste",
+        class_id: 1,
+        status: "pending_review",
+        created_at: "2026-01-01",
+      });
+      s.add("pre_registrations", {
+        season: 2026,
+        code: "SL27-0001",
+        name: "Pessoa teste",
+        class_id: 1,
+        token: "token-teste",
+        status: "awaiting_student",
+        created_at: "2026-01-01",
+      });
       s.add("sessions", { user_id: 1 });
       s.add("users", { name: "Admin teste", role: "admin", active: true });
     });
@@ -55,6 +72,7 @@ test("leituras projetadas das tabelas são iguais às completas, não carregam a
       whatsapp: "11999991234",
       kind: "students",
       contact_key: "node:1",
+      token: "token-teste",
     };
     const actions = [
       "catalog",
@@ -102,6 +120,13 @@ test("leituras projetadas das tabelas são iguais às completas, não carregam a
       "directory_list",
       "directory_detail",
       "directory_export",
+      // Regressão 28/12/2026: funil/plaquinhas liam pre_registrations fora
+      // do escopo projetado e a tela quebrava no uso real.
+      "graduation_funnel",
+      "wristband_list",
+      "official_students_list",
+      "plaquinha_list",
+      "pre_registration_get",
     ];
     for (const action of actions) {
       const full = await store.read((s) =>
