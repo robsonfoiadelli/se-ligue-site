@@ -92,10 +92,17 @@ test("visão geral respeita temporada, permissões, alunos distintos, pendência
   });
   assert.deepEqual(d.home.messages, {
     queued: 1,
+    sending: 0,
     pending_configuration: 1,
     missing_phone: 1,
     failed: 1,
     sent: 1,
+    delivered: 0,
+    read: 0,
+    opted_out: 0,
+    held_by_daily_limit: 0,
+    daily_unique_limit: 250,
+    unique_sent_24h: 0,
     public_base_url_configured: false,
     whatsapp_provider_configured: false,
   });

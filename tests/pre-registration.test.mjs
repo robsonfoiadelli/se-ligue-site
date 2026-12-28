@@ -75,7 +75,7 @@ test("upload → conferência/edição → OK gera pré-cadastro + 1 mensagem (i
   assert.equal(queue[0].event, "pre_registration");
   assert.equal(queue[0].status, "queued");
   assert.equal(queue[0].provider, "not_configured");
-  assert.match(queue[0].body, /Oi, Aluna Fictícia!/);
+  assert.match(queue[0].body, /Olá, Aluna Fictícia! Aqui é da Forma Se Ligue/);
   assert.match(queue[0].body, /inscricao\?season=2027&pre=/);
   // OK repetido não duplica pré-cadastro nem mensagem.
   const again = await dispatch("plaquinha_approve", s, admin(dataDir, { action: "plaquinha_approve" }), {
@@ -95,7 +95,7 @@ test("dono do número mãe/pai/responsável muda o texto da primeira mensagem", 
     });
     const body = s.all("whatsapp_queue")[0].body;
     assert.match(body, /sobre a formatura de Aluna Fictícia/);
-    assert.doesNotMatch(body, /^Oi, Aluna/);
+    assert.doesNotMatch(body, /^Olá, Aluna/);
     assert.equal(s.all("whatsapp_queue")[0].to, "11999990002");
   }
 });

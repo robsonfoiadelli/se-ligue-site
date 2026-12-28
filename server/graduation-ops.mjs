@@ -29,6 +29,11 @@ import {
   wristbandMessage,
   wristbandView,
 } from "./domain.mjs";
+import {
+  whatsappConfig,
+  whatsappDailyStatus,
+  whatsappIntegrationStatus,
+} from "./whatsapp-cloud.mjs";
 
 const brl = (v) =>
   Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -406,15 +411,21 @@ add("whatsapp_queue_list", "admin", false, (s, c) => {
   });
   const counts = {};
   for (const row of all) counts[row.status] = (counts[row.status] || 0) + 1;
+  const config = whatsappConfig(),
+    daily = whatsappDailyStatus(s.all("whatsapp_queue"), config);
   return {
     rows,
     total: all.length,
     shown: rows.length,
     counts,
-    provider_configured: whatsappProviderConfigured(),
+    provider_configured: config.configured,
+    integration: whatsappIntegrationStatus(config),
+    daily,
     public_base_url_configured: !!publicBaseUrl(s, c.season, c.publicUrl),
     effective_public_base_url: publicBaseUrl(s, c.season, c.publicUrl),
-    note: "Provedor oficial ainda não configurado; mensagens ficam enfileiradas, sem envio real. Ordem: das mais antigas para as mais novas.",
+    note: config.configured
+      ? `Envio automático pela WhatsApp Cloud API (Meta) ativo, pelos templates aprovados. Limite atual: ${daily.daily_unique_limit} contatos únicos em 24h (${daily.unique_sent_24h} já usados na janela). Ordem: das mais antigas para as mais novas.`
+      : "Provedor oficial ainda não configurado; mensagens ficam enfileiradas, sem envio real. Ordem: das mais antigas para as mais novas.",
   };
 });
 

@@ -263,6 +263,13 @@ export function GraduationOverview() {
                 configuração. Abra “Ver mensagens” e preencha o endereço para liberá-las.
               </p>
             )}
+            {!!msg.held_by_daily_limit && (
+              <p className="text-sm font-medium text-red-800" role="alert">
+                {num(msg.held_by_daily_limit)} mensagem(ns) represada(s) pelo limite de{' '}
+                {num(msg.daily_unique_limit)} contatos únicos em 24h ({num(msg.unique_sent_24h)}{' '}
+                já usados). Elas saem sozinhas quando a janela abrir.
+              </p>
+            )}
             {msgProblems > 0 ? (
               <p className="text-sm font-medium text-red-800">
                 {num(msg.failed)} mensagem(ns) falharam, {num(msg.missing_phone)} estão sem
@@ -271,7 +278,10 @@ export function GraduationOverview() {
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Nenhuma mensagem com erro. As mensagens ficam na fila até o envio ser ativado.
+                Nenhuma mensagem com erro.{' '}
+                {msg.whatsapp_provider_configured
+                  ? `Envio automático pela Meta ativo: ${num(Number(msg.sent || 0) + Number(msg.delivered || 0) + Number(msg.read || 0))} aceita(s)/entregue(s)/lida(s) nesta temporada.`
+                  : 'As mensagens ficam na fila até o envio ser ativado.'}
               </p>
             )}
           </Block>

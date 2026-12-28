@@ -1,4 +1,6 @@
 import { verifyCity } from "./locations.mjs";
+import { whatsappProviderConfigured } from "./whatsapp-cloud.mjs";
+export { whatsappProviderConfigured };
 import {
   can,
   requireUser,
@@ -129,10 +131,10 @@ export function publicConfig(s, season) {
     publicConfigKeys.map((k) => [k, setting(s, k, season, "")]),
   );
 }
-// Provedor oficial de WhatsApp ainda não configurado: a fila guarda as
-// mensagens, nada é enviado de verdade. Quando um provedor entrar, este é o
-// único ponto que muda — telas e textos leem daqui, sem prometer envio antes.
-export const whatsappProviderConfigured = () => false;
+// Provedor oficial: WhatsApp Cloud API (Meta), configurado só por variáveis
+// de ambiente do servidor (server/whatsapp-cloud.mjs). Sem token + número,
+// whatsappProviderConfigured() é false e tudo segue como antes: a fila guarda
+// as mensagens, nada é enviado e nenhuma tela promete envio.
 // Datas configuradas no painel (datetime-local, sem fuso) são horário de
 // Brasília. Com fuso explícito (Z/offset), respeita o que foi gravado.
 export function parseConfiguredDate(value, { endOfDay = false } = {}) {
@@ -260,20 +262,24 @@ export function validateFormWindowPairs(s, season, overrides = {}) {
       fail("A abertura precisa ser antes do prazo final.");
   }
 }
+// Textos padrão do painel = prévia dos templates de utilidade aprovados na
+// Meta (server/whatsapp-cloud.mjs), se apresentando como Forma Se Ligue. Na
+// Meta o link vai no botão do template; aqui ele aparece como {LINK} para a
+// equipe conferir a mensagem guardada na fila.
 export const defaultWristbandTemplate =
-  "Olá, {RESPONSAVEL}! A autorização de {ALUNO} ({ESCOLA} · {TURMA}) foi confirmada. As pulseiras gratuitas do aluno, do pai e da mãe já estão liberadas para retirada em {LOCAL}. Horário: {HORARIO}. Prazo: {PRAZO}. Se o prazo passar, as pulseiras dos pais passam a ser pagas.";
+  "Olá, {RESPONSAVEL}! Aqui é da Forma Se Ligue. A autorização de {ALUNO} ({ESCOLA} · {TURMA}) foi confirmada e as pulseiras gratuitas do aluno, do pai e da mãe já estão liberadas para retirada em {LOCAL}. Horário: {HORARIO}. Prazo: {PRAZO}. Se o prazo passar, as pulseiras dos pais passam a ser pagas.";
 export const messageTemplates = {
   wristband_message_template: defaultWristbandTemplate,
   pre_registration_message_template:
-    "Oi, {ALUNO}! A gente fez a sua foto na escola ({ESCOLA} · {TURMA}) e esse já foi o seu pré-cadastro na formatura, que é gratuita. Pra completar o seu cadastro, clique aqui: {LINK}",
+    "Olá, {ALUNO}! Aqui é da Forma Se Ligue. Fizemos a sua foto na escola ({ESCOLA} · {TURMA}) e esse já foi o seu pré-cadastro na formatura, que é gratuita. Pra completar o seu cadastro, clique aqui: {LINK}",
   student_completed_message_template:
-    "Pronto, {ALUNO}! Seu cadastro na formatura foi concluído. Agora falta só o seu responsável autorizar a sua participação — a equipe enviará a mensagem pra ele.",
+    "Pronto, {ALUNO}! Aqui é da Forma Se Ligue: seu cadastro na formatura foi concluído. Agora falta só o seu responsável autorizar a sua participação. A gente avisa ele(a) por aqui também, você não precisa encaminhar nada.",
   guardian_authorization_message_template:
-    "Olá, {RESPONSAVEL}! {ALUNO} ({ESCOLA} · {TURMA}) fez a inscrição na formatura, que é gratuita. Pra validar a inscrição, você precisa preencher a autorização aqui: {LINK}",
+    "Olá, {RESPONSAVEL}! Aqui é da Forma Se Ligue. {ALUNO} ({ESCOLA} · {TURMA}) fez a inscrição na formatura, que é gratuita. Pra validar a inscrição, você precisa preencher a autorização aqui: {LINK}",
   authorization_confirmed_message_template:
-    "Autorização confirmada, {RESPONSAVEL}! A participação de {ALUNO} na formatura está validada.",
+    "Autorização confirmada, {RESPONSAVEL}! Aqui é da Forma Se Ligue: a participação de {ALUNO} na formatura está validada. Em breve avisamos por aqui sobre a retirada das pulseiras gratuitas.",
   pre_registration_guardian_message_template:
-    "Olá! Aqui é da equipe Se Ligue, sobre a formatura de {ALUNO} ({ESCOLA} · {TURMA}), que é gratuita. Fizemos a foto dele(a) na escola e esse já foi o pré-cadastro. Pra completar o cadastro, é só abrir este link (ou encaminhar pro aluno): {LINK}",
+    "Olá! Aqui é da Forma Se Ligue, sobre a formatura de {ALUNO} ({ESCOLA} · {TURMA}), que é gratuita. Fizemos a foto dele(a) na escola e esse já foi o pré-cadastro. Pra completar o cadastro, é só abrir este link (ou encaminhar pro aluno): {LINK}",
 };
 // Endereço dos links das mensagens: o da temporada, se preenchido; senão o
 // endereço do sistema (salvo nas configurações ou PUBLIC_URL do servidor) —
@@ -325,9 +331,10 @@ export function publicLink(s, season, path, fallbackBase = "") {
   const base = publicBaseUrl(s, season, fallbackBase);
   return (base ? base + "/" : "") + path;
 }
-// Fila única de WhatsApp. Provedor oficial ainda não configurado (pausado até
-// 10/01/2027): tudo fica "queued"/"missing_phone", nada é enviado de verdade.
-// Mensagem com link sem endereço público configurado fica
+// Fila única de WhatsApp. Com a Cloud API configurada no servidor, o
+// processador (server/whatsapp-cloud.mjs) envia as linhas "queued" pelos
+// templates aprovados na Meta; sem configuração, tudo fica guardado na fila
+// e nada é enviado. Mensagem com link sem endereço público configurado fica
 // "pending_configuration" (sinalizada na fila/home), nunca "queued" com link
 // relativo quebrado. Idempotente por dedupe_key.
 export function queueWhatsapp(s, ctx, { event, student_id = null, pre_registration_id = null, to = "", body, template = event, variables = {}, dedupe_key, requires_public_base_url = false }) {
@@ -352,7 +359,10 @@ export function queueWhatsapp(s, ctx, { event, student_id = null, pre_registrati
         ? "pending_configuration"
         : "queued",
     configuration_issue: missingBase ? "public_base_url_missing" : "",
-    provider: "not_configured",
+    provider: whatsappProviderConfigured() ? "whatsapp_cloud" : "not_configured",
+    provider_message_id: "",
+    hold_reason: "",
+    error: "",
     dedupe_key,
     attempts: 0,
     created_at: now(),
@@ -447,18 +457,28 @@ export function queueWristbandWhatsapp(s, ctx, student, { resend = false } = {})
     event: "wristband_pickup",
     student_id: student.id,
     to,
-    template: "wristband_pickup",
+    template: "wristband_message_template",
     body,
     variables: {
       aluno: student.name,
       responsavel: student.guardian_name || "",
+      escola:
+        s.get("schools", s.get("classes", student.class_id)?.school_id)?.name ||
+        "",
+      turma: s.get("classes", student.class_id)?.name || "",
       local: config.wristband_pickup_location,
       horario: config.wristband_pickup_hours,
       prazo: config.wristband_pickup_deadline,
+      prazo_formatado: config.wristband_pickup_deadline
+        ? formatDateTimePtBr(config.wristband_pickup_deadline)
+        : "",
     },
     status,
     configuration_issue: configured ? "" : "wristband_pickup_location_missing",
-    provider: "not_configured",
+    provider: whatsappProviderConfigured() ? "whatsapp_cloud" : "not_configured",
+    provider_message_id: "",
+    hold_reason: "",
+    error: "",
     dedupe_key: resend ? dedupe_key + ":resend:" + token().slice(0, 16) : dedupe_key,
     attempts: 0,
     created_at: now(),

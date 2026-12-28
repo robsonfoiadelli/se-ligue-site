@@ -8,7 +8,7 @@ import { Busy, ErrorBox, Field, SelectField, useQuery } from './shared';
 import { boot, money, request } from '@/lib/api';
 import jsQR from 'jsqr';
 import { SeasonFunnel, stageLabels, stageRatio } from './season-funnel';
-const messageLabel = (status:string) => ({ pending_configuration:'Aguardando configuração', queued:'Na fila (não enviada)', missing_phone:'Sem telefone', not_queued:'Sem mensagem registrada', cancelled:'Cancelada', sent:'Enviada', failed:'Falhou' } as Record<string,string>)[status] || 'Situação não identificada';
+const messageLabel = (status:string) => ({ pending_configuration:'Aguardando configuração', queued:'Na fila, aguardando envio', sending:'Enviando agora', missing_phone:'Sem telefone', not_queued:'Sem mensagem registrada', cancelled:'Cancelada', sent:'Aceita pela Meta, aguardando entrega', delivered:'Entregue', read:'Lida', opted_out:'Não enviada: pediu para parar', failed:'Falhou' } as Record<string,string>)[status] || 'Situação não identificada';
 const eventLabel = (event:string) => ({ pre_registration:'Pré-cadastro pela plaquinha', student_completed:'Confirmação da inscrição do aluno', guardian_authorization:'Pedido de autorização ao responsável', authorization_confirmed:'Confirmação da autorização', wristband_pickup:'Retirada das pulseiras' } as Record<string,string>)[event] || 'Mensagem automática';
 const queueDate = (value:string) => value ? new Date(value).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : 'sem data';
 
@@ -442,8 +442,10 @@ function Config({ state, queue, run, busy, communication }: any) {
       {!communication && <Block title="Retirada das pulseiras e prazos públicos">
         <p className="text-sm text-muted-foreground">
           Sem local de retirada, a mensagem fica pendente de configuração. Com local preenchido,
-          ela entra na fila de WhatsApp. O provedor oficial ainda não está configurado, então
-          enfileirar não significa enviado.
+          ela entra na fila de WhatsApp.{' '}
+          {savedConfig.whatsapp_provider_configured
+            ? 'O envio automático pela Meta está ativo: a fila envia sozinha pelos templates aprovados.'
+            : 'O provedor oficial ainda não está configurado, então enfileirar não significa enviado.'}
         </p>
         <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
           <strong>Abertura e prazo governam os formulários de verdade</strong>, junto com o
@@ -478,9 +480,70 @@ function Config({ state, queue, run, busy, communication }: any) {
       </Block>}
       {communication && <>
       <Block title="Mensagens automáticas de WhatsApp">
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-          API ainda não conectada. As mensagens ficam na fila, sem envio real.
-        </div>
+        {queue.data?.integration ? (
+          <div className="space-y-3">
+            {queue.data.integration.configured ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
+                <strong>Envio automático ativo</strong> pela WhatsApp Cloud API (Meta oficial).
+                Número (ID {queue.data.integration.phone_number_id_masked || '—'})
+                {queue.data.integration.waba_configured ? ` · conta ${queue.data.integration.waba_id_masked}` : ' · conta (WABA) não informada no servidor'}
+                {' '}· Graph API {queue.data.integration.api_version}.
+                {queue.data.daily && (
+                  <> Limite atual: <strong>{queue.data.daily.daily_unique_limit} contatos únicos em 24h</strong> ({queue.data.daily.unique_sent_24h} já usados na janela, restam {queue.data.daily.remaining_today}).</>
+                )}
+                {queue.data.daily?.held_by_daily_limit > 0 && (
+                  <span className="mt-1 block font-medium text-red-800" role="alert">
+                    {queue.data.daily.held_by_daily_limit} mensagem(ns) represada(s) pelo limite diário: elas saem sozinhas quando a janela de 24h abrir. Não precisa reenviar.
+                  </span>
+                )}
+                {!queue.data.integration.webhook_verify_token_configured && (
+                  <span className="mt-1 block">Webhook sem token de verificação no servidor: status de entrega/leitura e pedidos de parada (PARAR) só chegam depois de configurar o webhook na Meta.</span>
+                )}
+                {queue.data.integration.webhook_verify_token_configured && !queue.data.integration.app_secret_configured && (
+                  <span className="mt-1 block">Webhook sem segredo do aplicativo no servidor: configure WHATSAPP_APP_SECRET para conferir a assinatura dos avisos da Meta.</span>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                <strong>API ainda não conectada.</strong> As mensagens ficam na fila, sem envio real.
+                Para ativar, a equipe técnica configura no servidor: {queue.data.integration.missing.join(', ')}.
+                Nenhuma credencial é digitada aqui no painel.
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={busy} onClick={() => run('whatsapp_test_connection', {})}>
+                Testar conexão com a Meta (não envia mensagem)
+              </Button>
+              {queue.data.integration.configured && (
+                <Button variant="outline" disabled={busy} onClick={() => run('whatsapp_process_now', {})}>
+                  Enviar fila agora
+                </Button>
+              )}
+            </div>
+            <details className="sl-disclosure">
+              <summary>Templates que precisam estar aprovados na Meta (pt_BR, utilidade)</summary>
+              <div className="space-y-2 pt-3 text-sm">
+                <p className="text-muted-foreground">
+                  O texto que a família recebe é o do template aprovado na Meta, se apresentando
+                  como <strong>Forma Se Ligue</strong>. Os modelos editáveis abaixo são a prévia
+                  guardada na fila: editar aqui não muda o template na Meta.
+                </p>
+                <ul className="space-y-2">
+                  {queue.data.integration.templates.map((t:any)=>(
+                    <li key={t.key} className="rounded-lg border p-3">
+                      <p><strong>{t.label}</strong> · <code>{t.name}</code>{t.button ? ` · botão “${t.button.text}”` : ''}</p>
+                      <p className="text-muted-foreground">{t.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+            Conferindo o estado da integração…
+          </div>
+        )}
         <p className="text-sm text-muted-foreground">Edite os modelos de cada etapa. Abra apenas a mensagem que precisar alterar.</p>
         {!savedBaseUrl ? (
           <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">
@@ -536,12 +599,19 @@ function Config({ state, queue, run, busy, communication }: any) {
             )}
                         <p className="text-sm">
               Mostrando {Math.min(100, queue.data.rows.length)} de {queue.data.total ?? queue.data.rows.length} mensagem(ns), das mais antigas para as mais novas
-              {queue.data.counts ? ` · ${queue.data.counts.queued || 0} na fila aguardando envio · ${queue.data.counts.pending_configuration || 0} aguardando configuração · ${queue.data.counts.missing_phone || 0} sem telefone` : ''}.
+              {queue.data.counts ? ` · ${queue.data.counts.queued || 0} na fila aguardando envio · ${(queue.data.counts.sent || 0) + (queue.data.counts.delivered || 0) + (queue.data.counts.read || 0)} aceita(s)/entregue(s)/lida(s) · ${queue.data.counts.failed || 0} com falha · ${queue.data.counts.opted_out || 0} não enviada(s) por pedido de parada · ${queue.data.counts.pending_configuration || 0} aguardando configuração · ${queue.data.counts.missing_phone || 0} sem telefone` : ''}.
             </p>
+            {queue.data.daily?.held_by_daily_limit > 0 && (
+              <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="alert">
+                <strong>Fila represada pelo limite diário:</strong> {queue.data.daily.held_by_daily_limit} mensagem(ns)
+                esperando a janela de 24h abrir (limite de {queue.data.daily.daily_unique_limit} contatos únicos).
+                Elas saem sozinhas, na ordem da fila.
+              </p>
+            )}
             <ul className="divide-y text-sm">
               {queue.data.rows.slice(0,100).map((r:any)=>(
                 <li key={r.id} className="space-y-1 py-3">
-                  <details className="sl-disclosure"><summary>{r.student_name || 'Aluno não identificado'} · {r.event_label || eventLabel(r.event)} · {messageLabel(r.status)}{r.configuration_issue === 'public_base_url_missing' ? ' · falta o endereço público do site' : ''} · {queueDate(r.created_at)}</summary><p className="text-xs text-muted-foreground">Para: {r.recipient_name || r.variables?.responsavel || r.student_name || '—'} · {r.to || "Sem telefone"} · enfileirada em {queueDate(r.created_at)}</p><p className="whitespace-pre-wrap text-muted-foreground">{r.body}</p></details>
+                  <details className="sl-disclosure"><summary>{r.student_name || 'Aluno não identificado'} · {r.event_label || eventLabel(r.event)} · {messageLabel(r.status)}{r.hold_reason === 'daily_unique_limit' ? ' · represada pelo limite diário' : ''}{r.configuration_issue === 'public_base_url_missing' ? ' · falta o endereço público do site' : ''} · {queueDate(r.created_at)}</summary><p className="text-xs text-muted-foreground">Para: {r.recipient_name || r.variables?.responsavel || r.student_name || '—'} · {r.to || "Sem telefone"} · enfileirada em {queueDate(r.created_at)}{r.attempts ? ` · ${r.attempts} tentativa(s)` : ''}</p>{(r.error || r.last_error) && <p className="text-sm text-red-800">{r.error || r.last_error}</p>}<p className="whitespace-pre-wrap text-muted-foreground">{r.body}</p></details>
                 </li>
               ))}
             </ul>
@@ -666,8 +736,10 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError,
             Dar OK nos selecionados ({selected.length})
           </Button>
           <span className="self-center text-xs text-muted-foreground">
-            {pending.filter((r:any)=>photos[r.id]).length} de {pending.length} fotos abertas para conferência. O OK gera o pré-cadastro e enfileira a mensagem de WhatsApp (provedor ainda não
-            configurado: fica na fila, sem envio real).
+            {pending.filter((r:any)=>photos[r.id]).length} de {pending.length} fotos abertas para conferência. O OK gera o pré-cadastro e enfileira a mensagem de WhatsApp
+            {catalog?.whatsapp_provider_configured
+              ? ' (envio automático pela Meta ativo: sai sozinha da fila).'
+              : ' (provedor ainda não configurado: fica na fila, sem envio real).'}
           </span>
         </div>
         <div className="space-y-4">

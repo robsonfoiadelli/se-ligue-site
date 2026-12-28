@@ -1319,19 +1319,25 @@ function PublicSubmission({ onDone }: any) {
           if (preToken) f.set('token', preToken);
           const result = await request(preToken ? 'pre_registration_complete' : action, f);
           if (register) {
-            // Sucesso honesto: sem provedor de WhatsApp configurado, o aviso
-            // fica na fila da equipe — não dizer que já foi enviado.
+            // Sucesso honesto: "já avisamos" só com a integração configurada
+            // E a mensagem do responsável aceita/enfileirada para envio
+            // automático. Sem provedor (ou mensagem pendente de
+            // configuração/sem telefone), o aviso fica com a equipe — não
+            // dizer que já foi enviado.
             const help = cat.public_config?.help_whatsapp || boot.content?.whatsapp || '',
               who = [result.guardian_name, result.guardian_whatsapp]
                 .filter(Boolean)
                 .join(' · '),
               provider =
-                result.whatsapp_provider_configured ??
-                cat.whatsapp_provider_configured ??
-                false;
+                (result.whatsapp_provider_configured ??
+                  cat.whatsapp_provider_configured ??
+                  false) &&
+                ['queued', 'sending', 'sent', 'delivered', 'read'].includes(
+                  result.whatsapp_guardian_status || '',
+                );
             if (preToken) result.from_pre = true;
             result.next_body = provider
-              ? 'Já avisamos por você: o Se Ligue enviou automaticamente a mensagem de autorização' +
+              ? 'Já avisamos por você: o Se Ligue envia automaticamente a mensagem de autorização' +
                 (who ? ` para ${who}` : ' para o responsável informado') +
                 '. Você não precisa encaminhar nada — é só aguardar a autorização.'
               : 'Falta o responsável autorizar. A equipe enviará o aviso de autorização' +
@@ -1354,9 +1360,13 @@ function PublicSubmission({ onDone }: any) {
           }
           if (action === 'authorize') {
             const w = result.wristbands;
-            const aviso = result.whatsapp_provider_configured
-              ? 'Você também receberá o aviso pelo WhatsApp cadastrado.'
-              : 'A equipe enviará o aviso pelo WhatsApp cadastrado.';
+            const aviso =
+              result.whatsapp_provider_configured &&
+              ['queued', 'sending', 'sent', 'delivered', 'read'].includes(
+                result.whatsapp_message_status || '',
+              )
+                ? 'Você também receberá o aviso pelo WhatsApp cadastrado.'
+                : 'A equipe enviará o aviso pelo WhatsApp cadastrado.';
             result.next_body = w?.pickup_location
               ? `Pulseiras gratuitas liberadas. Retire em ${w.pickup_location}${w.pickup_hours ? ' · ' + w.pickup_hours : ''}${w.pickup_deadline ? ' · prazo: ' + formatPublicDate(w.pickup_deadline) : ''}. ${aviso}`
               : `Pulseiras gratuitas liberadas. ${aviso} É por ele que a equipe informa onde retirar.`;

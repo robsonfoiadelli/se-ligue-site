@@ -53,6 +53,10 @@ import {
   whatsappProviderConfigured,
   validateFormWindowPairs,
 } from "./domain.mjs";
+import {
+  whatsappConfig,
+  whatsappDailyStatus,
+} from "./whatsapp-cloud.mjs";
 export const handlers = new Map();
 export const add = (names, cap, write, fn) => {
   for (const name of names.split(" ")) handlers.set(name, { cap, write, fn });
@@ -1574,15 +1578,28 @@ add("graduation_overview", "dashboard", false, (s, c) => {
           }
         : null,
     messages: allowed("admin")
-      ? {
-          queued: byStatus(messages, "queued"),
-          pending_configuration: byStatus(messages, "pending_configuration"),
-          missing_phone: byStatus(messages, "missing_phone"),
-          failed: byStatus(messages, "failed"),
-          sent: byStatus(messages, "sent"),
-          public_base_url_configured: !!publicBaseUrl(s, year, c.publicUrl),
-          whatsapp_provider_configured: whatsappProviderConfigured(),
-        }
+      ? (() => {
+          const config = whatsappConfig(),
+            daily = whatsappDailyStatus(s.all("whatsapp_queue"), config);
+          return {
+            queued: byStatus(messages, "queued"),
+            sending: byStatus(messages, "sending"),
+            pending_configuration: byStatus(messages, "pending_configuration"),
+            missing_phone: byStatus(messages, "missing_phone"),
+            failed: byStatus(messages, "failed"),
+            sent: byStatus(messages, "sent"),
+            delivered: byStatus(messages, "delivered"),
+            read: byStatus(messages, "read"),
+            opted_out: byStatus(messages, "opted_out"),
+            held_by_daily_limit: messages.filter(
+              (v) => v.status === "queued" && v.hold_reason === "daily_unique_limit",
+            ).length,
+            daily_unique_limit: daily.daily_unique_limit,
+            unique_sent_24h: daily.unique_sent_24h,
+            public_base_url_configured: !!publicBaseUrl(s, year, c.publicUrl),
+            whatsapp_provider_configured: config.configured,
+          };
+        })()
       : null,
     photos: allowed("photos")
       ? {

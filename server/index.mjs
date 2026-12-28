@@ -45,6 +45,14 @@ import {
 } from "./security.mjs";
 import { catalog } from "./domain.mjs";
 import {
+  whatsappConfig,
+  processWhatsappQueue,
+  testWhatsappConnection,
+  verifyWhatsappWebhook,
+  verifyWhatsappSignature,
+  applyWhatsappWebhook,
+} from "./whatsapp-cloud.mjs";
+import {
   defaults,
   homeData,
   pageData,
@@ -90,7 +98,12 @@ export async function createApp(options = {}) {
       options.dataDir || process.env.DATA_DIR || resolve(root, "data"),
     ),
     store = options.store || (await createStore({ path: dataDir })),
-    production = options.production ?? process.env.NODE_ENV === "production";
+    production = options.production ?? process.env.NODE_ENV === "production",
+    // WhatsApp Cloud API: credenciais só do ambiente do servidor. Testes
+    // injetam config/fetch mockados por options.whatsapp — nunca a Graph
+    // API de verdade.
+    waConfig = options.whatsapp?.config || whatsappConfig(),
+    waFetch = options.whatsapp?.fetchImpl;
   if (production && publicUrl.protocol !== "https:")
     throw Error("PUBLIC_URL precisa usar HTTPS em produção.");
   if (basePath && !/^\/[a-zA-Z0-9/_-]+$/.test(basePath))
@@ -149,6 +162,44 @@ export async function createApp(options = {}) {
         },
       ],
     }),
+  );
+  // Webhook da WhatsApp Cloud API: fora da sessão/CSRF (quem chama é a
+  // Meta). GET valida o hub.verify_token; POST confere a assinatura
+  // X-Hub-Signature-256 quando WHATSAPP_APP_SECRET está configurado e usa o
+  // corpo cru para isso. Resposta e log sem nenhum dado pessoal.
+  router.get("/webhooks/whatsapp", (req, res) => {
+    const challenge = verifyWhatsappWebhook(req.query, waConfig);
+    if (challenge === null)
+      return res.status(403).type("text/plain").send("Forbidden");
+    return res.status(200).type("text/plain").send(challenge);
+  });
+  router.post(
+    "/webhooks/whatsapp",
+    express.raw({ type: "*/*", limit: "1mb" }),
+    async (req, res) => {
+      const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (
+        !verifyWhatsappSignature(
+          raw,
+          req.get("X-Hub-Signature-256"),
+          waConfig,
+        )
+      )
+        return res.status(401).json({ ok: false });
+      let payload = null;
+      try {
+        payload = JSON.parse(raw.toString("utf8") || "{}");
+      } catch {
+        return res.status(400).json({ ok: false });
+      }
+      try {
+        await store.transaction((s) => applyWhatsappWebhook(s, payload));
+      } catch {
+        // A Meta reenvia em caso de erro; não vazar detalhe nem dado pessoal.
+        return res.status(500).json({ ok: false });
+      }
+      return res.status(200).json({ ok: true });
+    },
   );
   router.use(
     express.urlencoded({ extended: false, limit: "2mb", parameterLimit: 1000 }),
@@ -590,6 +641,28 @@ export async function createApp(options = {}) {
       if (req.method !== "POST") fail("Método não permitido.", 405);
       return res.json(await runMail(store, dataDir, 1));
     }
+    // WhatsApp: testar conexão (sem enviar mensagem) e processar a fila
+    // agora. Fora da transação da store, como o mail_queue_process, para a
+    // chamada de rede não segurar o lock.
+    if (action === "whatsapp_test_connection") {
+      requireUser(ctx, "admin");
+      if (req.method !== "POST") fail("Método não permitido.", 405);
+      rate(req, "whatsapp-test", 10);
+      return res.json(
+        await testWhatsappConnection(waConfig, { fetchImpl: waFetch }),
+      );
+    }
+    if (action === "whatsapp_process_now") {
+      requireUser(ctx, "admin");
+      if (req.method !== "POST") fail("Método não permitido.", 405);
+      rate(req, "whatsapp-process", 20);
+      return res.json(
+        await processWhatsappQueue(store, {
+          config: waConfig,
+          fetchImpl: waFetch,
+        }),
+      );
+    }
     if (action === "study_bank_check") {
       requireUser(ctx, "admin");
       if (req.method !== "POST") fail("Método não permitido.", 405);
@@ -849,7 +922,30 @@ export async function createApp(options = {}) {
             "</p></html>",
         );
   });
-  return { app, store, basePath };
+  // Envio automático da fila: só com a Cloud API configurada no servidor.
+  // Sem configuração, nenhum timer roda e a fila fica guardada como antes.
+  let whatsappTimer = null;
+  if (waConfig.configured && options.whatsapp?.worker !== false) {
+    let running = false;
+    const tick = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await processWhatsappQueue(store, {
+          config: waConfig,
+          fetchImpl: waFetch,
+        });
+      } catch {
+        console.error("Se Ligue WhatsApp: falha ao processar a fila.");
+      } finally {
+        running = false;
+      }
+    };
+    whatsappTimer = setInterval(tick, options.whatsapp?.intervalMs || 20000);
+    whatsappTimer.unref?.();
+    setImmediate(tick);
+  }
+  return { app, store, basePath, whatsappTimer };
 }
 if (
   process.argv[1] &&
