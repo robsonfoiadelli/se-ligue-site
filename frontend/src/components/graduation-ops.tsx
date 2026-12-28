@@ -3,6 +3,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Block } from './admin-kit';
+import { useUnsaved } from './unsaved';
 import { Busy, ErrorBox, Field, SelectField, useQuery } from './shared';
 import { boot, request } from '@/lib/api';
 import jsQR from 'jsqr';
@@ -58,13 +59,14 @@ function Filters({ catalog, school, setSchool, cls, setCls }: any) {
   );
 }
 
-export function GraduationOps({ catalog, can, notify }: any) {
-  const [tab, setTab] = useState('funnel'),
+export function GraduationOps({ catalog, can, notify, mode }: any) {
+  const [selectedTab, setTab] = useState('funnel'),
     [version, refresh] = useState(0),
     [school, setSchool] = useState(''),
     [cls, setCls] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const tab = mode === 'communication' ? 'communication' : mode === 'plaquinhas' ? 'plaquinhas' : selectedTab;
   const funnel = useQuery('graduation_funnel', {}, false, version, tab === 'funnel'),
     wristbands = useQuery(
       'wristband_list',
@@ -81,8 +83,8 @@ export function GraduationOps({ catalog, can, notify }: any) {
       version,
       tab === 'official',
     ),
-    config = useQuery('wristband_config', {}, false, version, tab === 'config' && boot.user.role === 'admin'),
-    queue = useQuery('whatsapp_queue_list', {}, false, version, tab === 'config' && boot.user.role === 'admin');
+    config = useQuery('wristband_config', {}, false, version, (tab === 'config' || tab === 'communication') && boot.user.role === 'admin'),
+    queue = useQuery('whatsapp_queue_list', {}, false, version, tab === 'communication' && boot.user.role === 'admin');
   async function run(action: string, data: any) {
     setBusy(true);
     setError('');
@@ -100,11 +102,12 @@ export function GraduationOps({ catalog, can, notify }: any) {
   return (
     <div className="space-y-5">
       {error && <ErrorBox message={error} />}
-      <div className="sl-ops-tabs flex flex-wrap gap-2 rounded-xl border bg-white p-2" role="group" aria-label="Escolha o que deseja fazer">
+      {mode === 'plaquinhas' && <Button asChild variant="outline"><a href="#students">← Voltar aos alunos</a></Button>}
+      {!mode && <><div className="sl-ops-tabs flex flex-wrap gap-2 rounded-xl border bg-white p-2" role="group" aria-label="Escolha o que deseja fazer">
         {[
           ['funnel', 'Acompanhar turmas'],
           ['wristbands', 'Retirada de pulseiras'],
-          ['plaquinhas', 'Conferir plaquinhas'],
+          ...(can('students') ? [['plaquinhas', 'Pré-cadastro por QR Code']] : []),
           ['official', 'Lista oficial'],
           ...(boot.user.role === 'admin' ? [['config', 'Configurações']] : []),
         ].map(([id, label]) => (
@@ -113,8 +116,8 @@ export function GraduationOps({ catalog, can, notify }: any) {
           </Button>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">{({ funnel: "Acompanhe os números e encontre quem ainda precisa concluir uma etapa.", wristbands: "Localize o aluno e registre as retiradas das pulseiras.", plaquinhas: "Envie as fotos, confira os dados e libere o pré-cadastro.", official: "Use a lista quando a escola disponibilizar os nomes. Ela não é obrigatória.", config: "Defina locais, prazos e modelos de comunicação. Nenhum envio real está ativo." } as Record<string,string>)[tab]}</p>
-      {tab !== "config" && <Filters catalog={catalog} school={school} setSchool={setSchool} cls={cls} setCls={setCls} />}
+      <p className="text-sm text-muted-foreground">{({ funnel: "Acompanhe os números e encontre quem ainda precisa concluir uma etapa.", wristbands: "Localize o aluno e registre as retiradas das pulseiras.", plaquinhas: "Envie as fotos, confira os dados e libere o pré-cadastro.", official: "Use a lista quando a escola disponibilizar os nomes. Ela não é obrigatória.", config: "Defina os locais e prazos da temporada. Os modelos de mensagens estão em Comunicações." } as Record<string,string>)[tab]}</p></>}
+      {tab !== 'config' && tab !== 'communication' && <Filters catalog={catalog} school={school} setSchool={setSchool} cls={cls} setCls={setCls} />}
       {tab === 'funnel' && (
         <Funnel state={funnel} school={school} cls={cls} />
       )}
@@ -122,13 +125,13 @@ export function GraduationOps({ catalog, can, notify }: any) {
         <Wristbands state={wristbands} run={run} busy={busy} can={can} />
       )}
       {tab === 'plaquinhas' && (
-        <Plaquinhas state={plaquinhas} catalog={catalog} cls={cls} run={run} busy={busy} refresh={refresh} notify={notify} setError={setError} />
+        <Plaquinhas canWrite={can('students', true)} state={plaquinhas} catalog={catalog} cls={cls} run={run} busy={busy} refresh={refresh} notify={notify} setError={setError} />
       )}
       {tab === 'official' && (
         <Official state={official} catalog={catalog} cls={cls} setCls={setCls} run={run} busy={busy} />
       )}
-      {tab === 'config' && boot.user.role === 'admin' && (
-        <Config state={config} queue={queue} run={run} busy={busy} />
+      {(tab === 'config' || tab === 'communication') && boot.user.role === 'admin' && (
+        <Config state={config} queue={queue} run={run} busy={busy} communication={tab === 'communication'} />
       )}
     </div>
   );
@@ -379,20 +382,21 @@ function Official({ state, catalog, cls, setCls, run, busy }: any) {
   );
 }
 
-function Config({ state, queue, run, busy }: any) {
-  const [values, setValues] = useState<any>(null);
-  const config = values || state.data?.config || {};
+function Config({ state, queue, run, busy, communication }: any) {
+  const [values, setValues] = useState<any>({});
+  const config = { ...state.data?.config, ...values };
+  useUnsaved(Object.keys(values).length > 0);
   if (state.loading) return <Busy />;
   if (state.error) return <ErrorBox message={state.error} />;
   const field = (key:string,label:string,type='text') => (
     <div className="space-y-2" key={key}>
       <label className="text-sm font-medium" htmlFor={'cfg-'+key}>{label}</label>
-      <Input id={'cfg-'+key} type={type} value={config[key] || ''} onChange={(e:any)=>setValues({...config,[key]:e.target.value})} />
+      <Input id={'cfg-'+key} type={type} value={config[key] || ''} onChange={(e:any)=>setValues(v=>({...v,[key]:e.target.value}))} />
     </div>
   );
   return (
     <div className="space-y-5">
-      <Block title="Retirada das pulseiras e prazos públicos">
+      {!communication && <Block title="Retirada das pulseiras e prazos públicos">
         <p className="text-sm text-muted-foreground">
           Sem local de retirada, a mensagem fica pendente de configuração. Com local preenchido,
           ela entra na fila de WhatsApp. O provedor oficial ainda não está configurado, então
@@ -412,30 +416,33 @@ function Config({ state, queue, run, busy }: any) {
           {field('guests_opens_at','Abertura dos convidados','datetime-local')}
           {field('guests_deadline','Prazo dos convidados','datetime-local')}
         </div>
-        <details className="sl-disclosure"><summary>Modelos de mensagens e endereço dos links</summary>
-        <div className="space-y-2">
-          <label className="text-sm font-medium" htmlFor="cfg-template">Modelo da mensagem de WhatsApp</label>
-          <Textarea id="cfg-template" rows={5} value={config.wristband_message_template || ''} onChange={(e:any)=>setValues({...config,wristband_message_template:e.target.value})} />
-          <p className="text-xs text-muted-foreground">Variáveis: {'{ALUNO} {RESPONSAVEL} {ESCOLA} {TURMA} {LOCAL} {HORARIO} {PRAZO} {ANO}'}</p>
+        <Button disabled={busy || !Object.keys(values).length} onClick={async ()=>{if (await run('wristband_config_save', values)) setValues({});}}>Salvar prazos e locais</Button>
+        <Button asChild variant="outline"><a href="#emails">Editar mensagens de WhatsApp</a></Button>
+      </Block>}
+      {communication && <>
+      <Block title="Mensagens automáticas de WhatsApp">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+          API ainda não conectada. As mensagens ficam na fila, sem envio real.
         </div>
+        <p className="text-sm text-muted-foreground">Edite os modelos de cada etapa. Abra apenas a mensagem que precisar alterar.</p>
+        {field('public_base_url','Endereço público do site (links das mensagens)','url')}
         {[
-          ['public_base_url','Endereço público do site (para os links das mensagens)'],
-        ].map(([key,label]:any)=>field(key,label,'url'))}
-        {[
-          ['pre_registration_message_template','Mensagem 1 · pré-cadastro (número do aluno)'],
-          ['pre_registration_guardian_message_template','Mensagem 1 · pré-cadastro (número da mãe/pai/responsável)'],
-          ['student_completed_message_template','Mensagem 2 · êxito do aluno ao completar o cadastro'],
-          ['guardian_authorization_message_template','Mensagem 3 · responsável precisa autorizar'],
-          ['authorization_confirmed_message_template','Mensagem 4 · autorização confirmada ao responsável'],
-        ].map(([key,label]:any)=>(
-          <div className="space-y-2" key={key}>
-            <label className="text-sm font-medium" htmlFor={'cfg-'+key}>{label}</label>
-            <Textarea id={'cfg-'+key} rows={3} value={config[key] || ''} onChange={(e:any)=>setValues({...config,[key]:e.target.value})} />
-          </div>
+          ['pre_registration_message_template','1. Pré-cadastro · número do aluno'],
+          ['pre_registration_guardian_message_template','1. Pré-cadastro · número do responsável'],
+          ['student_completed_message_template','2. Confirmação da inscrição do aluno'],
+          ['guardian_authorization_message_template','3. Solicitação de autorização ao responsável'],
+          ['authorization_confirmed_message_template','4. Confirmação da autorização'],
+          ['wristband_message_template','5. Retirada das pulseiras'],
+        ].map(([key,label])=>(
+          <details key={key} className="sl-disclosure"><summary>{label}</summary>
+            <div className="space-y-2 pt-3">
+              <label className="sr-only" htmlFor={'cfg-'+key}>{label}</label>
+              <Textarea id={'cfg-'+key} rows={5} value={config[key] || ''} onChange={(e:any)=>setValues(v=>({...v,[key]:e.target.value}))} />
+              <p className="text-xs text-muted-foreground">Variáveis: {key === 'wristband_message_template' ? '{ALUNO} {RESPONSAVEL} {ESCOLA} {TURMA} {LOCAL} {HORARIO} {PRAZO} {ANO}' : '{ALUNO} {RESPONSAVEL} {ESCOLA} {TURMA} {CODIGO} {LINK} {ANO}'}</p>
+            </div>
+          </details>
         ))}
-        <p className="text-xs text-muted-foreground">Variáveis das mensagens: {'{ALUNO} {RESPONSAVEL} {ESCOLA} {TURMA} {CODIGO} {LINK} {ANO}'}</p>
-        </details>
-        <Button disabled={busy} onClick={()=>run('wristband_config_save', config)}>Salvar configurações</Button>
+        <Button disabled={busy || !Object.keys(values).length} onClick={async ()=>{if (await run('wristband_config_save', values)) setValues({});}}>Salvar modelos</Button>
       </Block>
       <Block title="Fila de WhatsApp">
         {queue.loading ? <Busy /> : queue.error ? <ErrorBox message={queue.error} /> : (
@@ -452,6 +459,7 @@ function Config({ state, queue, run, busy }: any) {
           </>
         )}
       </Block>
+      </>}
     </div>
   );
 }
@@ -473,7 +481,7 @@ async function readQrCode(file: File): Promise<string> {
   }
 }
 
-function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError }: any) {
+function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError, canWrite }: any) {
   const [uploading, setUploading] = useState(false),
     [selected, setSelected] = useState<number[]>([]),
     [edits, setEdits] = useState<any>({}),
@@ -534,7 +542,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
             type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
-            disabled={uploading}
+            disabled={uploading || !canWrite}
             onChange={(e: any) => upload(e.target.files)}
           />
           {uploading && <p className="text-sm">Lendo os QR Codes e enviando…</p>}
@@ -548,7 +556,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
       <Block title="Conferência das plaquinhas">
         <div className="flex flex-wrap gap-2">
           <Button
-            disabled={busy || !selected.length}
+            disabled={busy || !canWrite || !selected.length}
             onClick={async () => {
               const batch = pending.filter((v: any) => selected.includes(v.id) && photos[v.id]);
               if (!batch.length || batch.length !== selected.length) return;
@@ -573,7 +581,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
                   type="checkbox"
                   className="mt-1 h-5 w-5"
                   aria-label={'Selecionar plaquinha ' + (r.code || r.file_name)}
-                  disabled={!photos[r.id]}
+                  disabled={!canWrite || !photos[r.id]}
                   checked={selected.includes(r.id)}
                   onChange={() => toggle(r.id)}
                 />
@@ -648,12 +656,12 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => run('plaquinha_save', { ...r, ...edits[r.id] })}>
+                <Button size="sm" variant="outline" disabled={busy || !canWrite} onClick={() => run('plaquinha_save', { ...r, ...edits[r.id] })}>
                   Salvar conferência
                 </Button>
                 <Button
                   size="sm"
-                  disabled={busy || !photos[r.id]}
+                  disabled={busy || !canWrite || !photos[r.id]}
                   onClick={async () => {
                     if (!photos[r.id]) return;
                     if (edits[r.id] && !(await run('plaquinha_save', { ...r, ...edits[r.id] }))) return;
@@ -662,7 +670,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
                 >
                   Conferido, dar OK
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => run('plaquinha_discard', { id: r.id })}>
+                <Button size="sm" variant="ghost" disabled={busy || !canWrite} onClick={() => run('plaquinha_discard', { id: r.id })}>
                   Descartar
                 </Button>
               </div>

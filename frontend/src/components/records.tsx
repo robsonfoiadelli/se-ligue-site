@@ -5,7 +5,7 @@ import { ListTools, QueryActivity } from './list-tools';
 import { SecondaryActions } from './secondary-actions';
 import { ResultSummary } from './result-summary';
 import React, { useEffect, useState } from 'react';
-import { Plus, Search, RefreshCw, Download } from 'lucide-react';
+import { Plus, Search, RefreshCw, Download, ScanLine } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -169,6 +169,15 @@ export function Records({ kind, catalog, can, notify }: any) {
             </a>
           </nav>
         )}
+      {students && can('students') && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+          <div>
+            <p className="font-semibold">Pré-cadastro pelas fotos das plaquinhas</p>
+            <p className="mt-1 text-sm text-muted-foreground">Envie as fotos, leia os QR Codes e confira os dados dos alunos.</p>
+          </div>
+          <Button asChild><a href="#students/plaquinhas"><ScanLine className="mr-2 h-4 w-4" />Pré-cadastro por QR Code</a></Button>
+        </div>
+      )}
       <QueryActivity state={state} />
       <ResultSummary
         data={state.data}
@@ -386,7 +395,7 @@ export function Records({ kind, catalog, can, notify }: any) {
                     edit({ row: scope, onsite: true });
                   }}
                 >
-                  Inscrição presencial
+                  Cadastro manual em lote
                 </Button>
               )}
             </div>
