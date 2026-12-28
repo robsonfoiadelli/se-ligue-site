@@ -5,6 +5,7 @@ import { boot } from './lib/api';
 import { useQuery } from './components/shared';
 import { PublicArt, Doodle } from './public-art';
 import { PhotoGallery as Gallery } from './components/photo-gallery';
+import { PublicForms } from './public-forms';
 export function GraduationPublic() {
   const h = boot.home,
     c = boot.content,
@@ -19,7 +20,7 @@ export function GraduationPublic() {
       action: 'Fazer minha inscrição',
       prepare: 'Tenha seu WhatsApp, endereço, escola, turma e contato do responsável.',
       body: 'Cadastre o aluno, seu responsável, escola e turma para organizar a participação.',
-      href: 'inscricao',
+      href: '#inscricao-aluno',
       windowKind: 'registration',
       open: cat.registration_open,
     },
@@ -58,26 +59,34 @@ export function GraduationPublic() {
     secondaryPaths = [paths[3], paths[2]];
   return (
     <EditablePublic>
-      <section className="public-page-hero sl-journey-hero">
-        <div className="space-y-5">
-          <span className="site-eyebrow">{c.eyebrow}</span>
-          <h1>{boot.title}</h1>
-          <p>Escolha quem você é e vá direto ao que precisa fazer.</p>
+      <section className="sl-grad-hero">
+        <div className="sl-grad-hero-copy">
+          <span className="sl-grad-chip">Formatura gratuita · Ferraz de Vasconcelos</span>
+          <h1>A formatura do seu filho, sem custo.</h1>
+          <p>
+            Inscreva o aluno aqui mesmo, em poucos minutos. Depois o responsável autoriza pelo
+            WhatsApp e as pulseiras da família são liberadas.
+          </p>
           <div className="hero-actions">
-            <a className="site-button" href="#etapas-formatura">
-              O que você precisa fazer? <ArrowUpRight className="h-4 w-4" />
+            <a className="site-button sl-grad-cta" href="#inscricao-aluno">
+              Fazer a inscrição <ArrowUpRight className="h-4 w-4" />
             </a>
-            <a className="site-text-link" href="./">
-              Conheça o Se Ligue
+            <a className="site-text-link" href="autorizacao">
+              Sou responsável, quero autorizar
             </a>
           </div>
+          <ul className="sl-grad-points">
+            <li>Sem taxa de inscrição</li>
+            <li>Pulseiras do aluno, do pai e da mãe</li>
+            <li>Fotos e convites extras só se quiser</li>
+          </ul>
         </div>
-        <div className="public-page-art">
-          {c.image ? <img src={c.image} alt={c.image_alt} /> : <PublicArt />}
-          <Doodle />
-        </div>
+        <figure className="sl-grad-photo">
+          <img src={c.image || 'assets/home/turma.jpg'} alt={c.image_alt || 'Turma de formandos jogando os capelos para o alto'} />
+          <figcaption>Esse dia chega. A gente cuida do caminho até ele.</figcaption>
+        </figure>
       </section>
-      <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5" aria-label="Formatura gratuita">
+      <section className="sl-grad-free" aria-label="Formatura gratuita">
         <h2 className="text-xl font-semibold">A formatura é gratuita.</h2>
         <p className="mt-2 text-sm leading-relaxed">
           Fotos e convites extras são opcionais. As pulseiras do aluno, do pai e da mãe são
@@ -103,6 +112,12 @@ export function GraduationPublic() {
             </span>
           )}
         </div>
+      </section>
+      <section id="inscricao-aluno" className="public-form sl-grad-form">
+        <span className="site-eyebrow">INSCRIÇÃO DO ALUNO</span>
+        <h2>Vamos começar?</h2>
+        <p>Tenha o nome completo, a escola, a turma e o WhatsApp do responsável em mãos.</p>
+        <PublicForms forcePage="inscricao" />
       </section>
       <section
         className="public-steps space-y-5"
@@ -241,6 +256,7 @@ export function GraduationPublic() {
           Falar com a organização <ArrowUpRight className="h-4 w-4" />
         </a>
       )}
+      <a className="sl-grad-sticky" href="#inscricao-aluno">Fazer a inscrição</a>
     </EditablePublic>
   );
 }
