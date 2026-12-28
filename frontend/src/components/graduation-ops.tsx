@@ -6,17 +6,8 @@ import { Block } from './admin-kit';
 import { Busy, ErrorBox, Field, SelectField, useQuery } from './shared';
 import { boot, request } from '@/lib/api';
 import jsQR from 'jsqr';
+import { SeasonFunnel, stageLabels } from './season-funnel';
 
-const stageLabels: any = {
-  official: 'Lista oficial',
-  photographed: 'Fotografados',
-  pre_registered: 'Pré-cadastrados (plaquinha)',
-  enrolled: 'Inscritos',
-  authorized: 'Autorizados',
-  packages: 'Pacotes',
-  wristbands_released: 'Pulseiras liberadas',
-  wristbands_picked_up: 'Pulseiras retiradas',
-};
 const pendencyLabels: any = {
   not_photographed: 'Não fotografados',
   not_enrolled: 'Na lista oficial, sem inscrição',
@@ -154,23 +145,8 @@ function Funnel({ state, school, cls }: any) {
     );
   return (
     <div className="space-y-5">
-      <Block title="Funil da temporada">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Object.entries(stageLabels).map(([key, label]: any) => (
-            <div key={key} className="rounded-xl border p-4">
-              <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="mt-1 text-2xl font-semibold">{d.totals[key] ?? 0}</p>
-              {d.totals.conversions[key] != null && (
-                <p className="text-xs text-muted-foreground">{d.totals.conversions[key]}% da etapa anterior</p>
-              )}
-            </div>
-          ))}
-          <div className="rounded-xl border border-dashed p-4">
-            <p className="text-xs text-muted-foreground">Baile</p>
-            <p className="mt-1 font-semibold">Não configurado</p>
-            <p className="text-xs text-muted-foreground">Sem dados neste sistema.</p>
-          </div>
-        </div>
+      <Block title="Funil total da temporada (todas as escolas)">
+        <SeasonFunnel totals={d.totals} meta={d.official_meta} season={d.season} />
       </Block>
       <Block title="Por turma">
         <div className="overflow-x-auto">

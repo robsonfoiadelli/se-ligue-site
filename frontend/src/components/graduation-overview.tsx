@@ -13,12 +13,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/
 import { Button } from './ui/button';
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from './ui/table';
 import { money, date, season } from '@/lib/api';
+import { SeasonFunnel } from './season-funnel';
 function href(path: string) {
   return path.startsWith('#') ? path : path + (path.includes('?') ? '&' : '?') + 'season=' + season;
 }
 export function GraduationOverview() {
   const [version, refresh] = useState(0),
-    state = useQuery('graduation_overview', {}, false, version);
+    state = useQuery('graduation_overview', {}, false, version),
+    funnel = useQuery('graduation_funnel', {}, false, version);
   if (state.loading) return <Busy />;
   if (state.error) return <ErrorBox message={state.error} retry={() => refresh((v) => v + 1)} />;
   const d = state.data,
@@ -58,6 +60,22 @@ export function GraduationOverview() {
           </Button>
         </div>
       </div>
+      {funnel.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Funil total da temporada</CardTitle>
+            <CardDescription>
+              Todas as escolas e turmas somadas, da lista oficial às pulseiras retiradas.
+            </CardDescription>
+          </CardHeader>
+          <CardContent spacing="below-header">
+            <SeasonFunnel totals={funnel.data.totals} meta={funnel.data.official_meta} season={funnel.data.season} />
+            <Button asChild variant="outline" size="sm" className="mt-3">
+              <a href="#graduation-ops">Ver por escola/turma e pendências</a>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {d.metrics.map((m: any) => {
           const Icon = icons[m.key];

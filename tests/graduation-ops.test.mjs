@@ -114,6 +114,23 @@ test("lista oficial, plaquinhas, fotografados e funil com baile sem dados", asyn
   assert.equal(funnel.totals.enrolled, 1);
   assert.equal(funnel.baile.value, null);
   assert.equal(funnel.pendencies.not_enrolled.length, 1);
+  // Total da temporada bate com a soma por turma e por escola.
+  for (const key of ["official","photographed","pre_registered","enrolled","authorized","packages","wristbands_released","wristbands_picked_up"]) {
+    assert.equal(funnel.totals[key], funnel.classes.reduce((n, r) => n + r.stages[key], 0), key);
+    assert.equal(funnel.totals[key], funnel.schools.reduce((n, r) => n + r.stages[key], 0), key);
+  }
+  assert.equal(funnel.official_meta.complete, true);
+});
+
+test("funil total sinaliza turma sem lista oficial e mantém a soma", async () => {
+  const s = fixture();
+  s.add("classes", { name: "9º B", school_id: 1 });
+  s.add("students", { name: "Aluno Sem Lista", season: 2027, class_id: 2, photographed_at: "2027-02-01" });
+  const funnel = await dispatch("graduation_funnel", s, { ...admin, write: false, action: "graduation_funnel" }, {});
+  assert.equal(funnel.official_meta.complete, false);
+  assert.equal(funnel.official_meta.classes_without_official.length, 2);
+  assert.equal(funnel.totals.photographed, funnel.classes.reduce((n, r) => n + r.stages.photographed, 0));
+  assert.equal(funnel.totals.enrolled, 2);
 });
 
 test("escola duplicada normalizada é bloqueada", async () => {

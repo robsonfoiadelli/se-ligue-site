@@ -476,9 +476,12 @@ export function graduationFunnel(s, c) {
     wristbands = s
       .all("wristbands")
       .filter((v) => v.season === c.season);
+  const classIds = new Set(classes.map((v) => v.id));
+  const inClass = (classId, id) =>
+    !classId ? true : classId === "__none__" ? !classIds.has(id) : id === classId;
   const stagesFor = (classId) => {
-    const off = official.filter((v) => !classId || v.class_id === classId),
-      enrolled = students.filter((v) => !classId || v.class_id === classId),
+    const off = official.filter((v) => inClass(classId, v.class_id)),
+      enrolled = students.filter((v) => inClass(classId, v.class_id)),
       enrolledIds = new Set(enrolled.map((v) => v.id)),
       authorized = enrolled.filter((st) => acceptedAuthorization(s, st.id)),
       packages = new Set(
@@ -499,7 +502,7 @@ export function graduationFunnel(s, c) {
         (v) =>
           v.season === c.season &&
           !v.removed_at &&
-          (!classId || v.class_id === classId),
+          inClass(classId, v.class_id),
       ).length;
     const values = {
       official: off.length,
@@ -536,18 +539,41 @@ export function graduationFunnel(s, c) {
     ...classInfo(s, cl.id),
     stages: stagesFor(cl.id),
   }));
-  const schoolRows = s.all("schools").map((school) => {
-    const classIds = classes.filter((cl) => cl.school_id === school.id).map((cl) => cl.id);
-    // Aggregate class stages; conversions are recalculated from sums.
-    const totals = {};
-    for (const row of rows.filter((v) => classIds.includes(v.class_id)))
-      for (const [key, value] of Object.entries(row.stages))
-        if (typeof value === "number") totals[key] = (totals[key] || 0) + value;
-    const order = ["official","photographed","pre_registered","enrolled","authorized","packages","wristbands_released","wristbands_picked_up"];
-    totals.conversions = Object.fromEntries(order.slice(1).map((key,i)=>[key, totals[order[i]] ? Math.round(1000*(totals[key]||0)/totals[order[i]])/10 : null]));
+  const stageOrder = ["official","photographed","pre_registered","enrolled","authorized","packages","wristbands_released","wristbands_picked_up"];
+  const aggregate = (stageList) => {
+    const totals = Object.fromEntries(stageOrder.map((k) => [k, 0]));
+    for (const stages of stageList)
+      for (const key of stageOrder) totals[key] += stages[key] || 0;
+    totals.conversions = Object.fromEntries(
+      stageOrder.slice(1).map((key, i) => [
+        key,
+        totals[stageOrder[i]] ? Math.round((1000 * totals[key]) / totals[stageOrder[i]]) / 10 : null,
+      ]),
+    );
     totals.baile = null;
-    return { school_id: school.id, school_name: school.name, stages: totals };
+    return totals;
+  };
+  const schoolRows = s.all("schools").map((school) => {
+    const ids = classes.filter((cl) => cl.school_id === school.id).map((cl) => cl.id);
+    return {
+      school_id: school.id,
+      school_name: school.name,
+      stages: aggregate(rows.filter((v) => ids.includes(v.class_id)).map((v) => v.stages)),
+    };
   });
+  // Total da temporada = soma das turmas + registros sem turma válida,
+  // para bater com a soma por escola/turma exibida abaixo.
+  const unassigned = stagesFor("__none__");
+  const totals = aggregate([...rows.map((v) => v.stages), unassigned]);
+  const classesWithOfficial = new Set(official.map((v) => v.class_id));
+  const officialMeta = {
+    total_classes: classes.length,
+    classes_with_official: classes.filter((cl) => classesWithOfficial.has(cl.id)).length,
+    classes_without_official: classes
+      .filter((cl) => !classesWithOfficial.has(cl.id))
+      .map((cl) => ({ ...classInfo(s, cl.id) })),
+    complete: classes.length > 0 && classes.every((cl) => classesWithOfficial.has(cl.id)),
+  };
   const pendencies = {
     not_photographed: official.filter((v) => !v.photographed),
     not_enrolled: official.filter((v) => !v.enrolled),
@@ -588,7 +614,8 @@ export function graduationFunnel(s, c) {
   };
   return {
     season: c.season,
-    totals: stagesFor(0),
+    totals,
+    official_meta: officialMeta,
     schools: schoolRows,
     classes: rows,
     pendencies,
