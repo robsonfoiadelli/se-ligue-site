@@ -52,6 +52,14 @@ test("visão geral respeita temporada, permissões, alunos distintos, pendência
       status,
       school_id: 1,
     });
+  s.add("plaquinha_uploads", { season: 2026, status: "pending_review" });
+  s.add("plaquinha_uploads", { season: 2026, status: "approved" });
+  s.add("plaquinha_uploads", { season: 2025, status: "pending_review" });
+  s.add("pre_registrations", { season: 2026, status: "awaiting_student" });
+  s.add("pre_registrations", { season: 2026, status: "completed" });
+  for (const status of ["queued", "pending_configuration", "missing_phone", "failed", "sent"])
+    s.add("whatsapp_queue", { season: 2026, status });
+  s.add("whatsapp_queue", { season: 2026, status: "failed", cancelled_at: "x" });
   const context = {
     user: { id: 1, role: "admin" },
     season: 2026,
@@ -68,6 +76,30 @@ test("visão geral respeita temporada, permissões, alunos distintos, pendência
   assert.equal(d.calendar[0].title, "planned");
   assert.equal(d.schools[0].pending, 1);
   assert.equal(d.authorization_records.total, 4);
+  assert.equal(d.home.students.total, 2);
+  assert.deepEqual(d.home.students.schools, [{ id: 1, name: "Escola teste" }]);
+  assert.deepEqual(d.home.pre_registration, {
+    pending_review: 1,
+    approved: 1,
+    awaiting_student: 1,
+    completed: 1,
+  });
+  assert.deepEqual(d.home.authorizations, {
+    authorized: 1,
+    waiting: 1,
+    review: 1,
+    declined: 1,
+  });
+  assert.deepEqual(d.home.messages, {
+    queued: 1,
+    pending_configuration: 1,
+    missing_phone: 1,
+    failed: 1,
+    sent: 1,
+  });
+  assert.equal(d.home.photos.contracts, 1);
+  assert.equal(d.home.photos.awaiting_contract, 0);
+  assert.deepEqual(d.home.photos.finance, { total: 100, paid: 40, outstanding: 60 });
   const restricted = await dispatch(
     "graduation_overview",
     s,
@@ -81,6 +113,8 @@ test("visão geral respeita temporada, permissões, alunos distintos, pendência
     false,
   );
   assert.equal(restricted.schools[0].authorized, undefined);
+  assert.equal(restricted.home.authorizations, null);
+  assert.equal(restricted.home.messages, null);
   await assert.rejects(
     dispatch("graduation_overview", s, { ...context, user: null }, {}),
   );

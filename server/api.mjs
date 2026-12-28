@@ -1351,8 +1351,71 @@ add("graduation_overview", "dashboard", false, (s, c) => {
           type: v.type,
         }))
     : null;
+  // Blocos da página inicial da formatura: só contadores reais das coleções
+  // existentes, cada um gated pela permissão da tela correspondente.
+  const uploads = allowed("students")
+    ? s.all("plaquinha_uploads").filter((v) => v.season === year && !v.removed_at)
+    : [];
+  const preRegs = allowed("students")
+    ? s.all("pre_registrations").filter((v) => v.season === year && !v.removed_at)
+    : [];
+  const messages = allowed("admin")
+    ? s.all("whatsapp_queue").filter((v) => v.season === year && !v.cancelled_at)
+    : [];
+  const byStatus = (rows, status) => rows.filter((v) => v.status === status).length;
+  const contractedIds = new Set(contracts.map((v) => v.student_id));
+  const home = {
+    students: allowed("students")
+      ? {
+          total: students.length,
+          schools: [...schoolMap.values()]
+            .filter((v) => !v.removed_at)
+            .map((v) => ({ id: v.id, name: v.name }))
+            .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR")),
+        }
+      : null,
+    pre_registration: allowed("students")
+      ? {
+          pending_review: byStatus(uploads, "pending_review"),
+          approved: byStatus(uploads, "approved"),
+          awaiting_student: byStatus(preRegs, "awaiting_student"),
+          completed: byStatus(preRegs, "completed"),
+        }
+      : null,
+    authorizations:
+      authorized !== null
+        ? {
+            authorized,
+            waiting: students.length - authorized,
+            review: auths.filter((v) => v.link_status === "review").length,
+            declined: auths.filter((v) => v.link_status === "declined").length,
+          }
+        : null,
+    messages: allowed("admin")
+      ? {
+          queued: byStatus(messages, "queued"),
+          pending_configuration: byStatus(messages, "pending_configuration"),
+          missing_phone: byStatus(messages, "missing_phone"),
+          failed: byStatus(messages, "failed"),
+          sent: byStatus(messages, "sent"),
+        }
+      : null,
+    photos: allowed("photos")
+      ? {
+          contracts: contracts.length,
+          awaiting_contract:
+            authorized !== null
+              ? students.filter(
+                  (v) => isAuthorized(s, v.id) && !contractedIds.has(v.id),
+                ).length
+              : null,
+          finance,
+        }
+      : null,
+  };
   return {
     season: year,
+    home,
     metrics,
     tasks,
     finance,
