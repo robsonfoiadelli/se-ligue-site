@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';
+import { stageRatio } from '../src/components/season-funnel';
+const stages = {official:7,photographed:5,pre_registered:0,enrolled:8,authorized:4,packages:1,wristbands_released:4,wristbands_picked_up:0};
+assert.equal(stageRatio(stages,'wristbands_released'), '100% dos autorizados');
+assert.equal(stageRatio(stages,'packages'), '12,5% dos inscritos');
+assert.equal(stageRatio(stages,'photographed',false),null);
+assert.equal(stageRatio(stages,'enrolled'),null);
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM(
   '<!doctype html><html><body><script id="react-bootstrap" type="application/json">{"csrf":"test","season":2026,"section":"overview","guardianReady":true,"siteName":"Formatura Teste","brand":"Marca","user":{"id":1,"name":"Administrador Teste","role":"admin"}}</script><div id="mount"></div></body></html>',
@@ -287,7 +293,7 @@ for (const text of [
   'Meu perfil',
 ])
   assert(!nav.textContent!.includes(text));
-for (const text of ['Cadastros', 'Fotos', 'Organização']) assert(nav.textContent!.includes(text));
+for (const text of ['Cadastros', 'Fotos', 'Acompanhamento e agenda']) assert(nav.textContent!.includes(text));
 assert(document.querySelector('header a[href="#contacts"]'));
 await click('Formaturas');
 await link('#graduation-overview');
@@ -298,12 +304,12 @@ assert(
 );
 assert.match(document.body.textContent!, /Financeiro de fotos/);
 assert.equal(document.querySelectorAll('a[href^="#schools/"][href$="/summary"]').length, 7);
-assert(
-  ![...nav.querySelectorAll('button')].some((b) =>
-    ['Cadastros', 'Fotos', 'Organização'].includes(b.textContent!.trim()),
-  ),
-);
+for (const name of ['Cadastros', 'Fotos', 'Acompanhamento e agenda']) {
+  const group = [...nav.querySelectorAll('button')].find((b) => b.textContent!.trim() === name);
+  assert(group && group.getAttribute('aria-expanded') === 'false', name + ' starts collapsed');
+}
 assert.equal(document.querySelectorAll('nav a[aria-current="page"]').length, 1);
+await click('Cadastros');
 await link('#students');
 assert.match(
   document.querySelector('[aria-label="Resumo de alunos"]')!.textContent!,

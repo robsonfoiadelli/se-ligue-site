@@ -553,13 +553,20 @@ function NavGroup({ group, sections, current, close }: any) {
   const items = group.items
     .map((id: string) => sections.find((s: any) => s.id === id))
     .filter(Boolean);
+  const active = items.some((s: any) => s.id === current);
+  const [open, setOpen] = useState(active);
+  useEffect(() => { setOpen(active); }, [current, active]);
   if (!items.length) return null;
   return (
     <div className="sl-nav-section" role="group" aria-label={group.title}>
-      <p className="sl-nav-section-title">{group.title}</p>
-      {items.map((s: any) => (
-        <SideLink key={s.id} section={s} current={current} close={close} />
-      ))}
+      <button type="button" className="sl-nav-group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{group.title}</span><ChevronDown aria-hidden="true" className={open ? "rotate-180" : ""} />
+      </button>
+      <div hidden={!open} className="sl-nav-group-items">
+        {items.map((s: any) => (
+          <SideLink key={s.id} section={s} current={current} close={close} />
+        ))}
+      </div>
     </div>
   );
 }

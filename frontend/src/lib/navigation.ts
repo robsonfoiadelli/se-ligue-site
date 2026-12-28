@@ -11,7 +11,7 @@ export const formaturaGroups = [
   },
   {
     id: 'organization',
-    title: 'Organização',
+    title: 'Acompanhamento e agenda',
     items: ['graduation-ops', 'graduation-calendar'],
   },
 ];

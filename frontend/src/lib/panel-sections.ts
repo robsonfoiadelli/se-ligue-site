@@ -79,8 +79,9 @@ export const sections = [
   },
   {
     id: 'graduation-ops',
-    title: 'Funil, pulseiras e lista oficial',
-    subtitle: 'Conversão por turma, retirada de pulseiras, plaquinhas e prazos.',
+    title: 'Acompanhamento da formatura',
+    navTitle: 'Acompanhamento',
+    subtitle: 'Confira inscrições, plaquinhas, pulseiras e listas por escola.',
     icon: ClipboardList,
     cap: 'dashboard',
   },

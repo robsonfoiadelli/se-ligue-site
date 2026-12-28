@@ -55,7 +55,8 @@ export function SiteOverview({ can }: any) {
   ];
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Escolha uma área para começar.</p>
         <QueryActivity state={state} />
         <Button
           size="sm"
@@ -84,7 +85,9 @@ export function SiteOverview({ can }: any) {
                     Ainda não ativado. Configure o projeto para começar.
                   </p>
                 ) : (
-                  <div className="space-y-2">
+                  <details className="sl-disclosure mt-auto">
+                    <summary>Ver números e registros</summary>
+                    <div className="space-y-2 pt-2">
                     {p.data.metrics.map((m: any) => (
                       <a
                         key={m.label}
@@ -98,10 +101,11 @@ export function SiteOverview({ can }: any) {
                         </span>
                       </a>
                     ))}
-                  </div>
+                    </div>
+                  </details>
                 )}
                 {p.href && (
-                  <Button asChild variant="outline" className="mt-auto w-full">
+                  <Button asChild variant={p.key === "graduation" ? "default" : "outline"} className="mt-auto w-full">
                     <a href={p.href}>
                       Abrir {p.title}
                       <ArrowUpRight className="ml-2 h-4 w-4" />

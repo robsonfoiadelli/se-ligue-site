@@ -4,6 +4,7 @@ import { ArrowUpRight, GraduationCap, ShieldCheck, Camera, Users } from 'lucide-
 import { boot } from './lib/api';
 import { useQuery } from './components/shared';
 import { PublicArt, Doodle } from './public-art';
+import { PhotoGallery as Gallery } from './components/photo-gallery';
 export function GraduationPublic() {
   const h = boot.home,
     c = boot.content,
@@ -123,19 +124,85 @@ export function GraduationPublic() {
           ))}
         </div>
       </section>
-      {c.steps.length > 0 && (
-        <details className="sl-journey-details">
-          <summary>Como funciona, em resumo</summary>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
-            {c.steps.map((step: any, i: number) => (
-              <article className="public-step" key={i}>
-                <p>{String(i + 1).padStart(2, '0')}</p>
-                <h3>{step.title}</h3>
-                <p className="mt-3 text-sm text-muted-foreground">{step.body}</p>
-              </article>
-            ))}
+      <section className="sl-journey-details" data-public-block="public-overview">
+        <h2>Sobre a formatura e como funciona</h2>
+        <p className="sl-journey-note">{boot.intro}</p>
+        <h2>{c.overview_title}</h2>
+        <p>{c.overview}</p>
+      </section>
+      <section className="sl-journey-details" data-public-block="graduation-more">
+        <h2>Mais informações e registros das formaturas</h2>
+        {c.steps.length > 0 && (
+          <section className="public-steps space-y-5">
+            <h2>{c.steps_title}</h2>
+            <div className="grid gap-4 md:grid-cols-3">
+              {c.steps.map((s: any, i: number) => (
+                <article className="public-step" key={i}>
+                  <p>{String(i + 1).padStart(2, '0')}</p>
+                  <h3>{s.title}</h3>
+                  <p className="mt-3 text-sm text-muted-foreground">{s.body}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+        {h.sections.video && (h.video_url || h.video_poster) && (
+          <section className="graduation-film">
+            <span className="site-eyebrow">FORMATURAS SE LIGUE</span>
+            <h2>{h.video_title}</h2>
+            <p>{h.video_intro}</p>
+            <div className="video-stage">
+              {h.video_url ? (
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster={h.video_poster}
+                  aria-label={h.video_caption}
+                >
+                  <source src={h.video_url} />
+                </video>
+              ) : (
+                <img src={h.video_poster} alt={h.video_caption} />
+              )}
+            </div>
+          </section>
+        )}
+        {h.sections.impact && (
+          <section data-public-block="graduation-impact" className="public-overview">
+            <div>
+              <h2>{h.impact_title}</h2>
+              <p className="mt-4 text-3xl font-bold">{h.impact_number}</p>
+              <p className="text-sm">{h.impact_label}</p>
+            </div>
+            <p className="text-sm leading-relaxed">{h.impact_text}</p>
+          </section>
+        )}
+        {h.sections.values && h.values.length > 0 && (
+          <section data-public-block="home-values" className="site-section">
+            <span className="site-eyebrow">{h.values_eyebrow}</span>
+            <h2 className="mb-8 text-3xl font-semibold">{h.values_title}</h2>
+            <div className="values-grid">
+              {h.values.map((v: any, i: number) => (
+                <article className="value-card" key={i}>
+                  <span className="value-number">{v.number}</span>
+                  <h3>{v.title}</h3>
+                  <p>{v.text}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+      </section>
+      {h.sections.gallery && h.gallery.length > 0 && (
+        <section className="home-gallery site-section">
+          <div className="gallery-heading">
+            <span className="site-eyebrow">{h.gallery_eyebrow}</span>
+            <h2>{h.gallery_title}</h2>
+            <p>{h.gallery_intro}</p>
           </div>
-        </details>
+          <Gallery items={h.gallery.filter((p: any) => !p.src.startsWith('assets/fejef/'))} />
+        </section>
       )}
       {c.faq.length > 0 && (
         <section className="public-faq">

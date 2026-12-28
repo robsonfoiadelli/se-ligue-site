@@ -6,7 +6,8 @@ import { Block } from './admin-kit';
 import { Busy, ErrorBox, Field, SelectField, useQuery } from './shared';
 import { boot, request } from '@/lib/api';
 import jsQR from 'jsqr';
-import { SeasonFunnel, stageLabels } from './season-funnel';
+import { SeasonFunnel, stageLabels, stageRatio } from './season-funnel';
+const messageLabel = (status:string) => ({ pending_configuration:'Aguardando configuração', queued:'Na fila (não enviada)', missing_phone:'Sem telefone', not_queued:'Sem mensagem registrada', cancelled:'Cancelada', sent:'Enviada', failed:'Falhou' } as Record<string,string>)[status] || 'Situação não identificada';
 
 const pendencyLabels: any = {
   not_photographed: 'Não fotografados',
@@ -99,20 +100,21 @@ export function GraduationOps({ catalog, can, notify }: any) {
   return (
     <div className="space-y-5">
       {error && <ErrorBox message={error} />}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Funil e pulseiras">
+      <div className="sl-ops-tabs flex flex-wrap gap-2 rounded-xl border bg-white p-2" role="group" aria-label="Escolha o que deseja fazer">
         {[
-          ['funnel', 'Funil por escola/turma'],
-          ['wristbands', 'Pulseiras'],
-          ['plaquinhas', 'Plaquinhas e pré-cadastro'],
-          ['official', 'Lista oficial e plaquinhas'],
-          ...(boot.user.role === 'admin' ? [['config', 'Prazos, retirada e WhatsApp']] : []),
+          ['funnel', 'Acompanhar turmas'],
+          ['wristbands', 'Retirada de pulseiras'],
+          ['plaquinhas', 'Conferir plaquinhas'],
+          ['official', 'Lista oficial'],
+          ...(boot.user.role === 'admin' ? [['config', 'Configurações']] : []),
         ].map(([id, label]) => (
-          <Button key={id} role="tab" aria-selected={tab === id} variant={tab === id ? 'default' : 'outline'} onClick={() => setTab(id)}>
+          <Button key={id} aria-pressed={tab === id} variant={tab === id ? 'default' : 'outline'} onClick={() => setTab(id)}>
             {label}
           </Button>
         ))}
       </div>
-      <Filters catalog={catalog} school={school} setSchool={setSchool} cls={cls} setCls={setCls} />
+      <p className="text-sm text-muted-foreground">{({ funnel: "Acompanhe os números e encontre quem ainda precisa concluir uma etapa.", wristbands: "Localize o aluno e registre as retiradas das pulseiras.", plaquinhas: "Envie as fotos, confira os dados e libere o pré-cadastro.", official: "Use a lista quando a escola disponibilizar os nomes. Ela não é obrigatória.", config: "Defina locais, prazos e modelos de comunicação. Nenhum envio real está ativo." } as Record<string,string>)[tab]}</p>
+      {tab !== "config" && <Filters catalog={catalog} school={school} setSchool={setSchool} cls={cls} setCls={setCls} />}
       {tab === 'funnel' && (
         <Funnel state={funnel} school={school} cls={cls} />
       )}
@@ -149,7 +151,8 @@ function Funnel({ state, school, cls }: any) {
         <SeasonFunnel totals={d.totals} meta={d.official_meta} season={d.season} />
       </Block>
       <Block title="Por turma">
-        <div className="overflow-x-auto">
+        <details className="sl-disclosure"><summary>Ver indicadores por turma ({rows.length})</summary>
+        <div className="overflow-x-auto pt-3">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead><tr>{['Escola','Turma',...Object.values(stageLabels)].map((h:any)=><th key={h} className="border-b p-2">{h}</th>)}</tr></thead>
             <tbody>
@@ -160,7 +163,7 @@ function Funnel({ state, school, cls }: any) {
                   {Object.keys(stageLabels).map((key) => (
                     <td key={key} className="border-b p-2">
                       {r.stages[key] ?? 0}
-                      {r.stages.conversions[key] != null && <span className="block text-xs text-muted-foreground">{r.stages.conversions[key]}%</span>}
+                      {stageRatio(r.stages,key,!!r.stages.official) && <span className="block text-xs text-muted-foreground">{stageRatio(r.stages,key,!!r.stages.official)}</span>}
                     </td>
                   ))}
                 </tr>
@@ -168,9 +171,10 @@ function Funnel({ state, school, cls }: any) {
             </tbody>
           </table>
         </div>
+        </details>
         {!rows.length && <p className="text-sm text-muted-foreground">Nenhuma turma neste filtro.</p>}
       </Block>
-      <Block title="Pendências nominais para cobrar">
+      <Block title="Quem precisa de atenção">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
             <SelectField label="Tipo de pendência" name="pendency" value={pendency} onChange={(e:any)=>setPendency(e.target.value)}>
@@ -213,16 +217,17 @@ function Wristbands({ state, run, busy, can }: any) {
     <div className="space-y-5">
       {!d.config.wristband_pickup_location && (
         <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
-          <strong>TODO:</strong> configure o local de retirada. As mensagens ficam guardadas como
+          <strong>Falta configurar o local de retirada.</strong> As mensagens ficam guardadas como
           pendentes de configuração e não são enviadas sem essa informação.
         </p>
       )}
       <Block title="Pulseiras gratuitas">
         <p className="text-sm text-muted-foreground">
-          Liberadas automaticamente após autorização aceita. {d.totals.released} liberadas ·{' '}
-          {d.totals.picked_up} retiradas · {d.totals.pending_pickup} pendentes ·{' '}
-          {d.totals.payment_due} com pagamento devido por prazo · {d.totals.queued} WhatsApp na fila.
+          Cada aluno autorizado recebe um conjunto de três pulseiras. Os números abaixo contam alunos, não pulseiras individuais.
         </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {[[ "Liberadas",d.totals.released ],["Retiradas",d.totals.picked_up],["A retirar",d.totals.pending_pickup],["Prazo vencido",d.totals.payment_due],["Mensagens na fila",d.totals.queued]].map(([label,count]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold">{count}</p></div>)}
+        </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Buscar aluno" name="wristband_q" required={false} value={q} onChange={(e:any)=>setQ(e.target.value)} />
           <SelectField label="Situação" name="wristband_status" value={status} onChange={(e:any)=>setStatus(e.target.value)}>
@@ -263,10 +268,11 @@ function Wristbands({ state, run, busy, can }: any) {
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">{r.student.name}</h3>
                   <p className="text-xs text-muted-foreground">
-                    {r.student.school_name} · {r.student.class_name} · WhatsApp: {r.message_status}
+                    {r.student.school_name} · {r.student.class_name} · WhatsApp: {messageLabel(r.message_status)}
                     {r.pickup_deadline ? ' · prazo ' + new Date(r.pickup_deadline).toLocaleString('pt-BR') : ''}
                   </p>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <details className="sl-disclosure mt-3"><summary>Ver pulseiras ({r.holders.filter((h:any)=>h.picked_up_at).length}/{r.holders.length} retiradas)</summary>
+                  <div className="grid gap-2 sm:grid-cols-3">
                     {r.holders.map((h: any) => (
                       <div key={h.holder} className="rounded-lg bg-slate-50 p-3 text-sm">
                         <strong>{h.holder}</strong>
@@ -279,11 +285,11 @@ function Wristbands({ state, run, busy, can }: any) {
                         )}
                       </div>
                     ))}
-                  </div>
+                  </div></details>
                 </div>
                 {can('guests', true) && (
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => run('wristband_whatsapp_resend', { student_id: r.student.id })}>
-                    Reenviar WhatsApp
+                    Recolocar mensagem na fila
                   </Button>
                 )}
               </div>
@@ -315,7 +321,8 @@ function Official({ state, catalog, cls, setCls, run, busy }: any) {
     };
   return (
     <div className="space-y-5">
-      <Block title="Importar lista oficial da turma">
+      <Block title="Lista oficial da turma">
+        <details className="sl-disclosure" open={!rows.length}><summary>Importar nomes (opcional)</summary>
         <p className="text-sm text-muted-foreground">
           Cole um nome por linha ou envie CSV. A mesma lista gera as plaquinhas com nome e série
           para a foto de identificação; depois marque quem já fez a foto oficial sem plaquinha.
@@ -337,6 +344,7 @@ function Official({ state, catalog, cls, setCls, run, busy }: any) {
         <Button disabled={busy || !cls || !names.trim()} onClick={async()=>{await run('official_students_import',{class_id:cls,names}); setNames('');}}>
           Importar sem duplicar
         </Button>
+        </details>
       </Block>
       <Block title="Lista oficial e fotografados">
         <div className="flex flex-wrap gap-2">
@@ -404,6 +412,7 @@ function Config({ state, queue, run, busy }: any) {
           {field('guests_opens_at','Abertura dos convidados','datetime-local')}
           {field('guests_deadline','Prazo dos convidados','datetime-local')}
         </div>
+        <details className="sl-disclosure"><summary>Modelos de mensagens e endereço dos links</summary>
         <div className="space-y-2">
           <label className="text-sm font-medium" htmlFor="cfg-template">Modelo da mensagem de WhatsApp</label>
           <Textarea id="cfg-template" rows={5} value={config.wristband_message_template || ''} onChange={(e:any)=>setValues({...config,wristband_message_template:e.target.value})} />
@@ -425,7 +434,8 @@ function Config({ state, queue, run, busy }: any) {
           </div>
         ))}
         <p className="text-xs text-muted-foreground">Variáveis das mensagens: {'{ALUNO} {RESPONSAVEL} {ESCOLA} {TURMA} {CODIGO} {LINK} {ANO}'}</p>
-        <Button disabled={busy} onClick={()=>run('wristband_config_save', config)}>Salvar e liberar fila</Button>
+        </details>
+        <Button disabled={busy} onClick={()=>run('wristband_config_save', config)}>Salvar configurações</Button>
       </Block>
       <Block title="Fila de WhatsApp">
         {queue.loading ? <Busy /> : queue.error ? <ErrorBox message={queue.error} /> : (
@@ -434,8 +444,7 @@ function Config({ state, queue, run, busy }: any) {
             <ul className="divide-y text-sm">
               {queue.data.rows.slice(0,100).map((r:any)=>(
                 <li key={r.id} className="space-y-1 py-3">
-                  <strong>{r.student_name}</strong> · {r.status} · {r.to || 'sem telefone'}
-                  <p className="whitespace-pre-wrap text-muted-foreground">{r.body}</p>
+                  <details className="sl-disclosure"><summary>{r.student_name} · {messageLabel(r.status)}</summary><p className="text-xs text-muted-foreground">{r.to || "Sem telefone"}</p><p className="whitespace-pre-wrap text-muted-foreground">{r.body}</p></details>
                 </li>
               ))}
             </ul>
@@ -541,10 +550,12 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
           <Button
             disabled={busy || !selected.length}
             onClick={async () => {
-              for (const r of pending.filter((v: any) => selected.includes(v.id)))
-                if (edits[r.id]) await run('plaquinha_save', { ...r, ...edits[r.id] });
-              await run('plaquinha_approve', { ids: JSON.stringify(selected) });
-              setSelected([]);
+              const batch = pending.filter((v: any) => selected.includes(v.id) && photos[v.id]);
+              if (!batch.length || batch.length !== selected.length) return;
+              for (const r of batch) {
+                if (edits[r.id] && !(await run("plaquinha_save", { ...r, ...edits[r.id] }))) return;
+              }
+              if (await run("plaquinha_approve", { ids: JSON.stringify(batch.map((r:any)=>r.id)) })) setSelected([]);
             }}
           >
             Dar OK nos selecionados ({selected.length})
@@ -562,6 +573,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
                   type="checkbox"
                   className="mt-1 h-5 w-5"
                   aria-label={'Selecionar plaquinha ' + (r.code || r.file_name)}
+                  disabled={!photos[r.id]}
                   checked={selected.includes(r.id)}
                   onChange={() => toggle(r.id)}
                 />
@@ -570,7 +582,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
                     <img src={photos[r.id]} alt={'Foto da plaquinha ' + (r.code || '')} className="w-full rounded-lg border" />
                   ) : (
                     <Button variant="outline" onClick={() => showPhoto(r)}>
-                      Ver foto da plaquinha
+                      Abrir foto para conferir
                     </Button>
                   )}
                   <p className="break-all text-xs text-muted-foreground">
@@ -582,7 +594,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
                         : ' · código não lido, confira na foto'}
                   </p>
                 </div>
-                <div className="grid min-w-64 flex-1 gap-3 sm:grid-cols-2">
+                <div className="grid min-w-0 flex-1 basis-64 gap-3 sm:grid-cols-2">
                   <Field label="Código da plaquinha" name={'code-' + r.id} value={value(r, 'code')} onChange={(e: any) => setValue(r, 'code', e.target.value)} />
                   <Field label="Nome completo do aluno" name={'name-' + r.id} value={value(r, 'name')} onChange={(e: any) => setValue(r, 'name', e.target.value)} />
                   <SelectField
@@ -641,9 +653,10 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
                 </Button>
                 <Button
                   size="sm"
-                  disabled={busy}
+                  disabled={busy || !photos[r.id]}
                   onClick={async () => {
-                    if (edits[r.id]) await run('plaquinha_save', { ...r, ...edits[r.id] });
+                    if (!photos[r.id]) return;
+                    if (edits[r.id] && !(await run('plaquinha_save', { ...r, ...edits[r.id] }))) return;
                     await run('plaquinha_approve', { ids: JSON.stringify([r.id]) });
                   }}
                 >
@@ -661,6 +674,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
         </div>
       </Block>
       <Block title="Pré-cadastros gerados">
+        <details className="sl-disclosure"><summary>Ver cadastros ({d.pre_registrations.length})</summary>
         <ul className="divide-y text-sm">
           {d.pre_registrations.map((r: any) => (
             <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2">
@@ -681,6 +695,7 @@ function Plaquinhas({ state, catalog, cls, run, busy, refresh, notify, setError 
         {!d.pre_registrations.length && (
           <p className="text-sm text-muted-foreground">Nenhum pré-cadastro ainda.</p>
         )}
+        </details>
       </Block>
     </div>
   );
