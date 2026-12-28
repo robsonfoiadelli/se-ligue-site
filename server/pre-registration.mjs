@@ -464,20 +464,16 @@ add("pre_registration_complete", "", true, (s, c, d) => {
     dedupe_key: `guardian_authorization:${c.season}:${pre.code}`,
   });
   audit(s, c, "pre_cadastro_concluido", "students", student.id);
-  // Botão "avisar meu pai/mãe": wa.me pronto pro aluno encaminhar.
-  const forwardText =
-    `Oi! Fiz minha inscrição na formatura do Se Ligue (é gratuita). ` +
-    `Pra validar, você precisa preencher a autorização aqui: ${values.LINK}`;
+  // Quem avisa o responsável é o Se Ligue, automaticamente (fila acima);
+  // a tela de sucesso só confirma pro aluno, sem depender dele encaminhar.
   return {
     message: "Cadastro concluído! Agora falta só o responsável autorizar.",
     id: student.id,
     pre_registration_id: done.id,
     whatsapp_student_status: success.status,
     whatsapp_guardian_status: guardian.status,
+    guardian_name: guardianName,
     guardian_whatsapp: guardianWhatsapp,
     authorization_link: values.LINK,
-    forward_whatsapp_url:
-      "https://wa.me/55" + guardianWhatsapp + "?text=" + encodeURIComponent(forwardText),
-    forward_text: forwardText,
   };
 });

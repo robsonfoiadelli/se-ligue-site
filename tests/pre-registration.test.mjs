@@ -99,7 +99,7 @@ test("dono do número mãe/pai/responsável muda o texto da primeira mensagem", 
   }
 });
 
-test("aluno completa com responsável → êxito + mensagem ao responsável + botão wa.me", async () => {
+test("aluno completa com responsável → êxito + mensagem automática ao responsável", async () => {
   const { s, dataDir } = await fixture();
   const id = await uploadAndReview(s, dataDir);
   await dispatch("plaquinha_approve", s, admin(dataDir, { action: "plaquinha_approve" }), {
@@ -132,9 +132,11 @@ test("aluno completa com responsável → êxito + mensagem ao responsável + bo
   const guardian = s.all("whatsapp_queue").find((v) => v.event === "guardian_authorization");
   assert.equal(guardian.to, "11999990002");
   assert.match(guardian.body, /precisa preencher a autorização/);
-  // Botão "avisar meu pai/mãe".
-  assert.match(done.forward_whatsapp_url, /^https:\/\/wa\.me\/5511999990002\?text=/);
-  assert.match(decodeURIComponent(done.forward_whatsapp_url), /autorizacao\?season=2027/);
+  // Quem avisa é o Se Ligue: sem botão de encaminhamento pro aluno,
+  // mas com nome/número do responsável pra tela de sucesso confirmar.
+  assert.equal(done.forward_whatsapp_url, undefined);
+  assert.equal(done.guardian_name, "Responsável Fictício");
+  assert.equal(done.guardian_whatsapp, "11999990002");
   // Completar de novo não duplica aluno nem mensagens.
   await assert.rejects(
     dispatch("pre_registration_complete", s, { ...pub, action: "pre_registration_complete" }, {

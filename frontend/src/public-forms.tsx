@@ -428,13 +428,6 @@ export function PublicConfirmation({
         </p>
         {result.next_body && <p>{result.next_body}</p>}
         <div className="flex flex-wrap gap-3">
-          {result.forward_whatsapp_url && (
-            <Button asChild>
-              <a href={result.forward_whatsapp_url} target="_blank" rel="noopener">
-                Avisar meu pai/mãe pelo WhatsApp
-              </a>
-            </Button>
-          )}
           {nextActions.map((action: any) => (
             <Button asChild key={action.href + action.label}>
               <a href={action.href}>{action.label}</a>
@@ -880,9 +873,19 @@ function PublicSubmission({ onDone }: any) {
             );
           if (preToken) f.set('token', preToken);
           const result = await request(preToken ? 'pre_registration_complete' : action, f);
-          if (preToken)
+          if (preToken) {
+            const help = cat.public_config?.help_whatsapp || boot.content?.whatsapp || '',
+              who = [result.guardian_name, result.guardian_whatsapp]
+                .filter(Boolean)
+                .join(' · ');
             result.next_body =
-              'Cadastro concluído! Agora toque em “Avisar meu pai/mãe pelo WhatsApp” para encaminhar o link da autorização. A equipe também já enfileirou a mensagem automática para o responsável.';
+              'Já avisamos por você: o Se Ligue enviou automaticamente a mensagem de autorização' +
+              (who ? ` para ${who}` : ' para o responsável informado') +
+              '. Você não precisa encaminhar nada — é só aguardar a autorização.' +
+              (help
+                ? ` Se o número do responsável estiver errado, fale com a equipe pelo WhatsApp ${help}.`
+                : ' Se o número do responsável estiver errado, fale com a equipe do Se Ligue.');
+          }
           if (action === 'authorize') {
             const w = result.wristbands;
             result.next_body = w?.pickup_location
