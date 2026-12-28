@@ -55,7 +55,6 @@ import { PhotoWorkspace } from '@/components/photos';
 import { Operations } from '@/components/operations';
 import { Administration } from '@/components/administration';
 import { ContentEditor, PublicPages } from '@/components/content-editors';
-import { MailCenter } from '@/components/mail';
 import { useQuery, Busy, ErrorBox } from '@/components/shared';
 import { boot, request, setSeason, season } from '@/lib/api';
 class Boundary extends React.Component<any, any> {
@@ -347,10 +346,10 @@ function Dashboard() {
                               : 'FORMATURA ' + season}
                 </p>
                 <h1 className="mt-2 text-[28px] font-bold leading-tight sm:text-[30px]">
-                  {current.id === 'overview' ? 'Visão geral' : current.title}
+                  {route === 'students/plaquinhas' && current.id === 'students' ? 'Pré-cadastro por QR Code' : current.id === 'overview' ? 'Visão geral' : current.title}
                 </h1>
                 <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-                  {current.subtitle}
+                  {route === 'students/plaquinhas' && current.id === 'students' ? 'Importe as fotos das plaquinhas, confira os dados e libere o pré-cadastro.' : current.subtitle}
                 </p>
               </div>
               {current.id !== 'university' && !boot.guardianReady && can('students', true) && (
@@ -394,6 +393,8 @@ function Dashboard() {
                   />
                 ) : current.id === 'overview' ? (
                   <SiteOverview can={can} />
+                ) : current.id === 'students' && route === 'students/plaquinhas' ? (
+                  <GraduationOps key={route} mode="plaquinhas" catalog={catalog} can={can} notify={notify} />
                 ) : current.id === 'graduation-ops' ? (
                   <Suspense fallback={<Busy />}>
                     <GraduationOps catalog={catalog} can={can} notify={notify} />
@@ -434,7 +435,7 @@ function Dashboard() {
                 ) : current.id === 'pages' ? (
                   <PublicPages notify={notify} />
                 ) : current.id === 'emails' ? (
-                  <MailCenter notify={notify} />
+                  <GraduationOps mode="communication" catalog={catalog} can={can} notify={notify} />
                 ) : current.id === 'help' ? (
                   <>
                     <p>
@@ -553,13 +554,20 @@ function NavGroup({ group, sections, current, close }: any) {
   const items = group.items
     .map((id: string) => sections.find((s: any) => s.id === id))
     .filter(Boolean);
+  const active = items.some((s: any) => s.id === current);
+  const [open, setOpen] = useState(active);
+  useEffect(() => { setOpen(active); }, [current, active]);
   if (!items.length) return null;
   return (
     <div className="sl-nav-section" role="group" aria-label={group.title}>
-      <p className="sl-nav-section-title">{group.title}</p>
-      {items.map((s: any) => (
-        <SideLink key={s.id} section={s} current={current} close={close} />
-      ))}
+      <button type="button" className="sl-nav-group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{group.title}</span><ChevronDown aria-hidden="true" className={open ? "rotate-180" : ""} />
+      </button>
+      <div hidden={!open} className="sl-nav-group-items">
+        {items.map((s: any) => (
+          <SideLink key={s.id} section={s} current={current} close={close} />
+        ))}
+      </div>
     </div>
   );
 }

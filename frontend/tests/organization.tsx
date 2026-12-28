@@ -1,4 +1,10 @@
 import assert from 'node:assert/strict';
+import { stageRatio } from '../src/components/season-funnel';
+const stages = {official:7,photographed:5,pre_registered:0,enrolled:8,authorized:4,packages:1,wristbands_released:4,wristbands_picked_up:0};
+assert.equal(stageRatio(stages,'wristbands_released'), '100% dos autorizados');
+assert.equal(stageRatio(stages,'packages'), '12,5% dos inscritos');
+assert.equal(stageRatio(stages,'photographed',false),null);
+assert.equal(stageRatio(stages,'enrolled'),null);
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM(
   '<!doctype html><html><body><script id="react-bootstrap" type="application/json">{"csrf":"test","season":2026,"section":"overview","guardianReady":true,"siteName":"Formatura Teste","brand":"Marca","user":{"id":1,"name":"Administrador Teste","role":"admin"}}</script><div id="mount"></div></body></html>',
@@ -156,45 +162,13 @@ let deleted = false;
         : [{ id: 1, name: 'Pacote Teste', price: 100, entry_amount: 20, active: 1 }],
       users: [],
     };
-  if (a === 'mail_center_admin')
-    data = {
-      ready: true,
-      variables: ['ALUNO'],
-      templates: {
-        registration: { enabled: true, subject: 'Olá {ALUNO}', body: 'Conteúdo teste' },
-      },
-      stages: { registration: { label: 'Inscrição' } },
-      config: {
-        from: 'teste@example.test',
-        name: 'Equipe',
-        reply_to: '',
-        url: 'https://test.invalid',
-      },
-      revision: 'mail-rev',
-      events: [],
-    };
-  if (a === 'communication_admin')
-    data = {
-      revision: 'comm-rev',
-      groups: { alunos_9: '', pais_9: '' },
-      popups: {
-        inscricao: {
-          title: 'Pronto',
-          message: 'Mensagem',
-          next_title: 'Acompanhe',
-          next_body: 'Próximo passo',
-          button: 'Ok',
-          show_group: true,
-          group_button: 'Entrar no grupo',
-        },
-      },
-    };
-  if (a === 'mail_queue_list') data = { pending: 0, rows: [], page: 1, pages: 1, total: 0 };
-  if (a === 'mail_preview')
-    data = {
-      subject: 'Olá Aluno Exemplo',
-      url: 'api.php?action=mail_preview_document&token=teste',
-    };
+  if (a === 'plaquinha_list')
+    data = { rows: [], totals: { pending_review: 0, approved: 0, awaiting_student: 0, completed: 0 }, pre_registrations: [] };
+  if (a === 'wristband_config')
+    data = { config: { public_base_url: 'https://test.invalid', wristband_pickup_location: 'Local teste' }, queue: {} };
+  if (a === 'whatsapp_queue_list')
+    data = { note: 'Sem envio real.', rows: [] };
+  if (a === 'wristband_config_save') data = { message: 'Configuração salva.' };
   if (a === 'page_editor_get')
     data = {
       layout: { blocks: {}, extra: [] },
@@ -287,7 +261,7 @@ for (const text of [
   'Meu perfil',
 ])
   assert(!nav.textContent!.includes(text));
-for (const text of ['Cadastros', 'Fotos', 'Organização']) assert(nav.textContent!.includes(text));
+for (const text of ['Cadastros', 'Fotos', 'Acompanhamento e agenda']) assert(nav.textContent!.includes(text));
 assert(document.querySelector('header a[href="#contacts"]'));
 await click('Formaturas');
 await link('#graduation-overview');
@@ -298,12 +272,12 @@ assert(
 );
 assert.match(document.body.textContent!, /Financeiro de fotos/);
 assert.equal(document.querySelectorAll('a[href^="#schools/"][href$="/summary"]').length, 7);
-assert(
-  ![...nav.querySelectorAll('button')].some((b) =>
-    ['Cadastros', 'Fotos', 'Organização'].includes(b.textContent!.trim()),
-  ),
-);
+for (const name of ['Cadastros', 'Fotos', 'Acompanhamento e agenda']) {
+  const group = [...nav.querySelectorAll('button')].find((b) => b.textContent!.trim() === name);
+  assert(group && group.getAttribute('aria-expanded') === 'false', name + ' starts collapsed');
+}
 assert.equal(document.querySelectorAll('nav a[aria-current="page"]').length, 1);
+await click('Cadastros');
 await link('#students');
 assert.match(
   document.querySelector('[aria-label="Resumo de alunos"]')!.textContent!,
@@ -332,29 +306,38 @@ assert(
 await click('Limpar filtros');
 await settle(420);
 assert.equal(search.value, '');
-await act(async () => document.querySelector<HTMLElement>('.sl-nav-tools summary')!.click());
-await settle();
+assert(document.querySelector('a[href="#students/plaquinhas"]'));
+await link('#students/plaquinhas');
+assert(document.querySelector('#plaquinha_files'));
+assert.match(document.querySelector('h1')!.textContent!, /Pré-cadastro por QR Code/);
+assert(calls.some(c => c.a === 'plaquinha_list'));
+await link('#students');
+assert(document.querySelector('[aria-label="Resumo de alunos"]'));
+await click('Fotos');
+for (const hash of ['#contracts','#finance','#attendance','#packages'])
+  assert(nav.querySelector('[aria-label="Fotos"] a[href="'+hash+'"]'));
+assert(!nav.querySelector('.sl-nav-tools a[href="#attendance"]'));
+assert(!nav.querySelector('.sl-nav-tools a[href="#packages"]'));
+await click('Acompanhamento e agenda');
 await link('#emails');
-assert(document.querySelector('#communication-groups'));
-assert(!document.body.textContent!.includes('Configurar SMTP'));
-assert(!calls.some((c) => c.a === 'smtp_admin'));
-await click('Editar links dos grupos');
-assert(!document.body.textContent!.includes('Texto do botão que fecha o pop-up'));
-assert(document.body.textContent!.includes('Editar os pop-ups junto de suas páginas públicas'));
-await click('Fechar');
-await click('E-mails automáticos');
-assert(document.querySelector('#communication-emails'));
-await click('Remetente e modelos de e-mail');
-assert(!document.querySelector('[name=url]'));
-await click('Visualizar e-mail');
-assert(document.querySelector('iframe[sandbox=""]'));
-assert.equal(calls.filter((c) => c.a === 'mail_preview').length, 1);
-assert(!calls.some((c) => c.a === 'smtp_test'));
-await click('Fechar');
-await click('Fila de envios');
-assert(document.querySelector('#communication-queue'));
-assert(calls.some((c) => c.a === 'mail_queue_list'));
-assert(!calls.some((c) => c.a === 'mail_queue_process'));
+assert.match(document.body.textContent!, /Mensagens automáticas de WhatsApp/);
+assert.match(document.body.textContent!, /API ainda não conectada/);
+assert.match(document.body.textContent!, /Fila de WhatsApp/);
+assert(!document.body.textContent!.includes('Grupos de WhatsApp'));
+assert(!document.body.textContent!.includes('E-mails automáticos'));
+assert(!calls.some(c => ['smtp_admin','mail_center_admin','mail_queue_list','communication_admin'].includes(c.a)));
+assert(calls.some(c => c.a === 'whatsapp_queue_list'));
+const urlField = document.querySelector<HTMLInputElement>('#cfg-public_base_url')!;
+assert(urlField);
+await act(async () => {
+  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(urlField, 'https://novo.test.invalid');
+  urlField.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+});
+await click('Salvar modelos');
+const update = calls.filter(c => c.a === 'wristband_config_save').at(-1);
+assert.equal(update?.body.public_base_url, 'https://novo.test.invalid');
+assert(!('wristband_pickup_location' in update.body));
+assert(!calls.some(c => c.a === 'mail_queue_process'));
 await click('Site e conta');
 const dialog = document.querySelector('[role=dialog]')!;
 assert(dialog.textContent!.includes('Configurações do site'));
@@ -448,5 +431,5 @@ assert.equal(layouts.fejef.layout.extra.length, 1);
 assert.equal(layouts['fejef-voluntario'].revision, 'fejef-voluntario-rev');
 await act(async () => root.unmount());
 console.log(
-  'PASS organization: grouped graduation-only sidebar, external site/contact access, dedicated graduation overview and school table, live filter counters, communication tabs, SMTP separation, unified draft popup preview/save, sandboxed mail preview, package deletion and optional student e-mail.',
+  'PASS organization: grouped graduation-only sidebar, external site/contact access, dedicated graduation overview and school table, live filter counters, direct QR workflow, grouped photo modules, WhatsApp templates and queue, SMTP separation, unified draft popup preview/save, package deletion and optional student e-mail.',
 );

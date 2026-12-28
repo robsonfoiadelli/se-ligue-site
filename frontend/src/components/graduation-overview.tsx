@@ -33,10 +33,7 @@ export function GraduationOverview() {
   return (
     <div className="space-y-5">
       {state.error && <ErrorBox message={state.error} retry={() => refresh((v) => v + 1)} />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Temporada {d.season} · acompanhe o que precisa de atenção.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap gap-2">
           {d.permissions.schools && (
             <Button asChild variant="outline" size="sm">
@@ -47,7 +44,7 @@ export function GraduationOverview() {
             </Button>
           )}
           <Button asChild variant="outline" size="sm">
-            <a href="#graduation-ops">Funil e pulseiras</a>
+            <a href="#graduation-ops">Acompanhamento</a>
           </Button>
           <Button
             variant="outline"
@@ -76,11 +73,11 @@ export function GraduationOverview() {
           </CardContent>
         </Card>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="sl-metric-strip grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border xl:grid-cols-4">
         {d.metrics.map((m: any) => {
           const Icon = icons[m.key];
           return (
-            <Card key={m.key}>
+            <div key={m.key} className="min-w-0 bg-card">
               <CardContent>
                 <a
                   href={href(m.href)}
@@ -88,10 +85,10 @@ export function GraduationOverview() {
                 >
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">{m.label}</p>
-                    <p className="sl-metric-value mt-2 text-3xl font-semibold">
+                    <p className="sl-metric-value mt-1 text-2xl font-semibold">
                       {Number(m.value).toLocaleString('pt-BR')}
                     </p>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs text-primary">
+                    <span className="mt-2 inline-flex items-center gap-1 text-xs text-primary">
                       Ver registros{' '}
                       <ArrowUpRight className="h-3 w-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                     </span>
@@ -101,7 +98,7 @@ export function GraduationOverview() {
                   </span>
                 </a>
               </CardContent>
-            </Card>
+            </div>
           );
         })}
       </div>
@@ -114,7 +111,7 @@ export function GraduationOverview() {
             </CardDescription>
           </CardHeader>
           <CardContent spacing="below-header" className="space-y-2">
-            {d.tasks.map((t: any) => (
+            {d.tasks.filter((t: any) => Number(t.value) > 0).map((t: any) => (
               <a
                 key={t.key}
                 href={href(t.href)}
@@ -132,6 +129,16 @@ export function GraduationOverview() {
                 </span>
               </a>
             ))}
+            {!!d.tasks.length && !d.tasks.some((t: any) => Number(t.value) > 0) && (
+              <p className="rounded-lg bg-slate-50 p-3 text-sm">Nenhuma pendência nos indicadores disponíveis.</p>
+            )}
+            {d.tasks.some((t: any) => Number(t.value) === 0) && (
+              <details className="sl-disclosure"><summary>Ver indicadores sem pendências</summary>
+                <ul className="space-y-2 pt-2 text-sm text-muted-foreground">
+                  {d.tasks.filter((t: any) => Number(t.value) === 0).map((t: any) => <li key={t.key}><a className="hover:underline" href={href(t.href)}>{t.label}: 0</a></li>)}
+                </ul>
+              </details>
+            )}
             {!d.tasks.length && (
               <p className="text-sm text-muted-foreground">
                 Nenhum indicador de pendência disponível para seu perfil.
@@ -219,7 +226,9 @@ export function GraduationOverview() {
             <CardDescription>Priorize as escolas com mais autorizações pendentes.</CardDescription>
           </CardHeader>
           <CardContent spacing="below-header">
-            <div className="overflow-x-auto">
+            <details className="sl-disclosure">
+              <summary>Ver todas as escolas ({d.schools.length})</summary>
+              <div className="overflow-x-auto pt-3">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -265,7 +274,8 @@ export function GraduationOverview() {
                   ))}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </details>
             {!d.schools.length && (
               <p className="py-5 text-sm text-muted-foreground">
                 Ainda não há alunos vinculados às escolas nesta temporada.

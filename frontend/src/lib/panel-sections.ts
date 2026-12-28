@@ -9,7 +9,7 @@ import {
   Camera,
   CalendarDays,
   ScanLine,
-  Mail,
+  MessageCircle,
   DatabaseBackup,
   Settings,
   LogOut,
@@ -79,15 +79,16 @@ export const sections = [
   },
   {
     id: 'graduation-ops',
-    title: 'Funil, pulseiras e lista oficial',
-    subtitle: 'Conversão por turma, retirada de pulseiras, plaquinhas e prazos.',
+    title: 'Acompanhamento da formatura',
+    navTitle: 'Acompanhamento',
+    subtitle: 'Confira inscrições, plaquinhas, pulseiras e listas por escola.',
     icon: ClipboardList,
     cap: 'dashboard',
   },
   {
     id: 'students',
     title: 'Alunos',
-    subtitle: 'Inscrições, responsáveis e atendimento presencial na escola.',
+    subtitle: 'Inscrições, pré-cadastro por QR Code e responsáveis.',
     icon: GraduationCap,
     cap: 'students',
   },
@@ -108,6 +109,7 @@ export const sections = [
   {
     id: 'contracts',
     title: 'Contratos de fotos',
+    navTitle: 'Contratos',
     subtitle: 'Contratos, valores registrados e andamento de cada entrega.',
     icon: Camera,
     cap: 'photos',
@@ -115,6 +117,7 @@ export const sections = [
   {
     id: 'finance',
     title: 'Financeiro de fotos',
+    navTitle: 'Financeiro',
     subtitle: 'Recebimentos e saldos dos contratos por escola.',
     icon: ClipboardList,
     cap: 'finance',
@@ -122,6 +125,7 @@ export const sections = [
   {
     id: 'attendance',
     title: 'Atendimento de fotos',
+    navTitle: 'Atendimento',
     subtitle: 'Mensagens e histórico dos contatos vinculados aos contratos.',
     icon: ContactRound,
     cap: 'attendance',
@@ -129,6 +133,7 @@ export const sections = [
   {
     id: 'packages',
     title: 'Pacotes de fotos',
+    navTitle: 'Pacotes',
     subtitle: 'Preços e disponibilidade para novas contratações.',
     icon: Tags,
     cap: 'admin',
@@ -143,8 +148,9 @@ export const sections = [
   {
     id: 'emails',
     title: 'Comunicações da formatura',
-    subtitle: 'Grupos de WhatsApp, e-mails automáticos e fila de envios.',
-    icon: Mail,
+    navTitle: 'WhatsApp',
+    subtitle: 'Mensagens automáticas, modelos e fila de WhatsApp.',
+    icon: MessageCircle,
     cap: 'admin',
   },
   {

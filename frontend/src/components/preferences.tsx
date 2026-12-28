@@ -20,7 +20,7 @@ export function Preferences({ mode, notify }: any) {
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {general
                     ? 'O endereço HTTPS é utilizado nos links privados, nos e-mails e na recuperação de acesso.'
-                    : 'Defina quais cadastros estão abertos e as condições desta temporada. Grupos, mensagens e e-mails ficam em Comunicações da formatura.'}
+                    : 'Defina quais cadastros estão abertos e as condições desta temporada. As mensagens automáticas ficam em Comunicações da formatura.'}
                 </p>
                 {general ? (
                   <p className="break-all text-sm">

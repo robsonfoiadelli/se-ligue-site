@@ -7,12 +7,12 @@ export const formaturaGroups = [
   {
     id: 'photos',
     title: 'Fotos',
-    items: ['contracts', 'finance'],
+    items: ['contracts', 'finance', 'attendance', 'packages'],
   },
   {
     id: 'organization',
-    title: 'Organização',
-    items: ['graduation-ops', 'graduation-calendar'],
+    title: 'Acompanhamento e agenda',
+    items: ['graduation-ops', 'graduation-calendar', 'emails'],
   },
 ];
 export const outsideSidebar = [
@@ -27,4 +27,4 @@ export const outsideSidebar = [
   'page-editor',
 ];
 
-export const graduationTools = ['attendance', 'packages', 'emails', 'pages', 'seasons'];
+export const graduationTools = ['pages', 'seasons'];
