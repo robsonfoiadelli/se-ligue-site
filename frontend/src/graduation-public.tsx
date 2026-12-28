@@ -1,6 +1,6 @@
 import { EditablePublic } from './public-layout';
 import React from 'react';
-import { ArrowUpRight, GraduationCap, ShieldCheck, Camera, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, GraduationCap, ShieldCheck, Camera, Users } from 'lucide-react';
 import { boot } from './lib/api';
 import { useQuery } from './components/shared';
 import { PublicArt, Doodle } from './public-art';
@@ -58,26 +58,26 @@ export function GraduationPublic() {
     secondaryPaths = [paths[3], paths[2]];
   return (
     <EditablePublic>
-      <section className="public-page-hero sl-journey-hero">
-        <div className="space-y-5">
-          <span className="site-eyebrow">{c.eyebrow}</span>
+      <section className="public-page-hero sl-journey-hero v5-scene-hero v5-scene-project">
+        <div className="v5-scene-media" aria-hidden="true">
+          <img src={c.image || h.video_poster || 'assets/home/turma.jpg'} alt="" fetchPriority="high" />
+        </div>
+        <div className="v5-scene-shade" aria-hidden="true" />
+        <div className="v5-scene-body">
+          <span className="v5-scene-label">{c.eyebrow}</span>
           <h1>{boot.title}</h1>
           <p>Escolha quem você é e vá direto ao que precisa fazer.</p>
-          <div className="hero-actions">
-            <a className="site-button" href="#etapas-formatura">
-              O que você precisa fazer? <ArrowUpRight className="h-4 w-4" />
+          <div className="hero-actions v5-scene-actions">
+            <a className="site-button v5-action-lime" href="#etapas-formatura">
+              O que você precisa fazer? <ArrowDown aria-hidden="true" />
             </a>
-            <a className="site-text-link" href="./">
+            <a className="site-button v5-action-glass" href="./">
               Conheça o Se Ligue
             </a>
           </div>
         </div>
-        <div className="public-page-art">
-          {c.image ? <img src={c.image} alt={c.image_alt} /> : <PublicArt />}
-          <Doodle />
-        </div>
       </section>
-      <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5" aria-label="Formatura gratuita">
+      <section className="v5-event-info" data-public-block="graduation-info" aria-label="Formatura gratuita">
         <h2 className="text-xl font-semibold">A formatura é gratuita.</h2>
         <p className="mt-2 text-sm leading-relaxed">
           Fotos e convites extras são opcionais. As pulseiras do aluno, do pai e da mãe são
@@ -89,9 +89,11 @@ export function GraduationPublic() {
           ) : (
             <span>Prazo de inscrição ainda não informado nesta página.</span>
           )}
-          {cfg.authorization_deadline && (
-            <span>Autorizações até {new Date(cfg.authorization_deadline).toLocaleString('pt-BR')}</span>
-          )}
+          <span>
+            {cfg.authorization_deadline
+              ? 'Autorizações até ' + new Date(cfg.authorization_deadline).toLocaleString('pt-BR')
+              : ''}
+          </span>
           {helpWhatsapp ? (
             <a className="font-medium text-emerald-800 underline" target="_blank" rel="noopener" href={'https://wa.me/' + (helpWhatsapp.length <= 11 ? '55' : '') + helpWhatsapp}>
               Ajuda pelo WhatsApp
@@ -112,35 +114,49 @@ export function GraduationPublic() {
         <span className="site-eyebrow">ESCOLHA O QUE PRECISA FAZER</span>
         <h2>Quem está acessando?</h2>
         <div className="graduation-paths sl-journey-paths">
-          {primaryPaths.map(({ Icon, title, body, prepare, action, href, open, windowKind }) => (
-            <article key={href} data-public-block={href}>
-              <Icon className="h-7 w-7" aria-hidden />
+          {primaryPaths.map(({ Icon, title, body, prepare, action, href, open, windowKind }, i) => (
+            <article key={href} data-public-block={href} className={'v5-role-card v5-role-' + i}>
+              <span className="v5-role-icon"><Icon aria-hidden /></span>
               <h3>{title}</h3>
               <p>{body}</p>
               <p className="sl-journey-prepare">{prepare}</p>
-              {open !== undefined && open !== null && !catalog.loading && !catalog.error && (
-                <span className="graduation-state">
-                  {open
+              <span className="graduation-state" aria-live="polite">
+                {open !== undefined && open !== null && !catalog.loading && !catalog.error
+                  ? open
                     ? cat.form_windows?.[windowKind]?.message || 'Formulário aberto'
-                    : cat.form_windows?.[windowKind]?.message ||
-                      'Envios fechados no momento'}
-                </span>
-              )}
+                    : cat.form_windows?.[windowKind]?.message || 'Envios fechados no momento'
+                  : ''}
+              </span>
               <a className="site-text-link" href={href}>
                 {action} <ArrowUpRight className="h-4 w-4" />
               </a>
             </article>
           ))}
         </div>
-        <div className="sl-journey-secondary" aria-label="Outras opções da formatura">
-          {secondaryPaths.map(({ title, href }) => (
-            <a className="site-button" href={href} key={href} data-public-block={href}>
-              {title} <ArrowUpRight className="h-4 w-4" />
-            </a>
+        <div className="sl-journey-secondary v5-roles-secondary" aria-label="Outras opções da formatura">
+          {secondaryPaths.map(({ Icon, title, body, prepare, action, href, open, windowKind }) => (
+            <article key={href} data-public-block={href} className="v5-role-card">
+              <span className="v5-role-icon"><Icon aria-hidden /></span>
+              <div>
+                <h3>{title}</h3>
+                <p>{body}</p>
+                <p className="sl-journey-prepare">{prepare}</p>
+                <span className="graduation-state" aria-live="polite">
+                  {open !== undefined && open !== null && !catalog.loading && !catalog.error
+                    ? open
+                      ? cat.form_windows?.[windowKind]?.message || 'Formulário aberto'
+                      : cat.form_windows?.[windowKind]?.message || 'Envios fechados no momento'
+                    : ''}
+                </span>
+              </div>
+              <a className="v5-circle-arrow" href={href} aria-label={action}>
+                <ArrowRight aria-hidden="true" />
+              </a>
+            </article>
           ))}
         </div>
       </section>
-      <section className="sl-journey-details" data-public-block="public-overview">
+      <section className="sl-journey-details v5-graduation-info" data-public-block="public-overview">
         <h2>Sobre a formatura e como funciona</h2>
         <p className="sl-journey-note">{boot.intro}</p>
         <h2>{c.overview_title}</h2>
@@ -151,10 +167,10 @@ export function GraduationPublic() {
         {c.steps.length > 0 && (
           <section className="public-steps space-y-5">
             <h2>{c.steps_title}</h2>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="v5-steps-grid">
               {c.steps.map((s: any, i: number) => (
                 <article className="public-step" key={i}>
-                  <p>{String(i + 1).padStart(2, '0')}</p>
+                  <span className="v5-step-num">{i + 1}</span>
                   <h3>{s.title}</h3>
                   <p className="mt-3 text-sm text-muted-foreground">{s.body}</p>
                 </article>
@@ -221,7 +237,7 @@ export function GraduationPublic() {
         </section>
       )}
       {c.faq.length > 0 && (
-        <section className="public-faq">
+        <section className="public-faq v5-faq">
           <h2>{c.faq_title}</h2>
           {c.faq.map((f: any, i: number) => (
             <details key={i}>

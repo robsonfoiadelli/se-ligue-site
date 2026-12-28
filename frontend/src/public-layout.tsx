@@ -1,7 +1,10 @@
 import React from 'react';
 import { boot } from './lib/api';
 function withChildren(el: any, children: any, props: any = {}) {
-  return React.cloneElement(el, props, ...(Array.isArray(children) ? children : [children]));
+  // Filhos como array único (não espalhados): preserva as chaves geradas
+  // pelo Children.map e evita quebra de reconciliação quando um trecho
+  // condicional surge após uma carga assíncrona (ex.: catálogo da formatura).
+  return React.cloneElement(el, props, children);
 }
 export const blockNames: any = {
   'institutional-opening': 'Topo da home',
@@ -38,48 +41,74 @@ export const blockNames: any = {
 };
 export function EditablePublic({ children, extras = true }: any) {
   const cfg = boot.publicLayout || { blocks: {}, extra: [] };
-  function walk(nodes: any): any {
-    return React.Children.map(nodes, (node: any) => {
-      if (!React.isValidElement(node)) return node;
-      const p: any = node.props;
-      const id =
-        p['data-public-block'] ||
-        String(p.className || '')
-          .split(' ')
-          .find((k) => blockNames[k]);
-      const rule = id ? cfg.blocks?.[id] : null;
-      if (rule?.visible === false) return null;
-      let content = p.children;
-      if (rule && (rule.title || rule.body)) {
-        let heading = false,
-          paragraph = false;
-        const replace = (xs: any): any =>
-          React.Children.map(xs, (x: any) => {
-            if (!React.isValidElement(x)) return x;
-            const xp: any = x.props;
-            if (!heading && /^h[123]$/.test(String(x.type)) && rule.title) {
-              heading = true;
-              return React.cloneElement(x, {}, rule.title);
-            }
-            if (
-              !paragraph &&
-              x.type === 'p' &&
-              !/eyebrow|uppercase/.test(String(xp.className || '')) &&
-              rule.body
-            ) {
-              paragraph = true;
-              return React.cloneElement(
-                x as React.ReactElement<any>,
-                { className: (xp.className || '') + ' whitespace-pre-wrap' },
-                rule.body,
-              );
-            }
-            return xp.children ? withChildren(x, replace(xp.children)) : x;
-          });
-        content = replace(content);
-      }
-      return content ? withChildren(node, walk(content)) : node;
-    });
+  // Percorre a árvore preservando posição e chave de cada filho, inclusive
+  // trechos condicionais (false/null viram fragmento vazio com chave).
+  // Sem isso, quando um dado assíncrono faz um trecho surgir (ex.: prazos
+  // e estado dos formulários na página da formatura), as chaves dos irmãos
+  // seguintes mudam e o React quebra a reconciliação (removeChild).
+  function walk(nodes: any, path = ''): any {
+    if (Array.isArray(nodes)) return nodes.map((node, i) => walkNode(node, path + '/' + i));
+    return walkNode(nodes, path);
+  }
+  function walkNode(node: any, path: string): any {
+    if (node === null || node === undefined || node === false || node === true)
+      return <React.Fragment key={path} />;
+    if (Array.isArray(node))
+      return <React.Fragment key={path}>{walk(node, path)}</React.Fragment>;
+    if (!React.isValidElement(node)) return node;
+    // Componentes (galeria, ícones) não são clonados: só elementos do DOM
+    // participam dos blocos editáveis, e clonar componentes quebrava a
+    // reconciliação quando o conteúdo mudava após carga assíncrona.
+    if (typeof node.type !== 'string')
+      return React.cloneElement(node, { key: path + ':' + (node.key ?? '') });
+    const p: any = node.props;
+    const id =
+      p['data-public-block'] ||
+      String(p.className || '')
+        .split(' ')
+        .find((k) => blockNames[k]);
+    const rule = id ? cfg.blocks?.[id] : null;
+    const key = path + ':' + (node.key ?? '');
+    if (rule?.visible === false) return <React.Fragment key={key} />;
+    let content = p.children;
+    if (rule && (rule.title || rule.body)) {
+      let heading = false,
+        paragraph = false;
+      const replace = (xs: any, xp2 = ''): any => {
+        if (Array.isArray(xs)) return xs.map((x, i) => replace(x, xp2 + '/' + i));
+        if (!React.isValidElement(xs)) return xs;
+        const xp: any = xs.props;
+        if (!heading && /^h[123]$/.test(String(xs.type)) && rule.title) {
+          heading = true;
+          return React.cloneElement(xs, { key: xp2 }, rule.title);
+        }
+        if (
+          !paragraph &&
+          xs.type === 'p' &&
+          !/eyebrow|uppercase/.test(String(xp.className || '')) &&
+          rule.body
+        ) {
+          paragraph = true;
+          return React.cloneElement(
+            xs as React.ReactElement<any>,
+            { key: xp2, className: (xp.className || '') + ' whitespace-pre-wrap' },
+            rule.body,
+          );
+        }
+        return xp.children
+          ? React.cloneElement(xs, { key: xp2 }, replace(xp.children, xp2))
+          : React.cloneElement(xs, { key: xp2 });
+      };
+      content = replace(content, path);
+    }
+    // Ao encontrar um bloco editável, não clona os descendentes: a árvore
+    // interna fica como o React a criou e reconcilia normalmente quando
+    // dados assíncronos mudam o conteúdo (prazos, estado dos formulários).
+    if (id && !(rule && (rule.title || rule.body)))
+      return React.cloneElement(node, { key });
+    return content !== undefined && content !== null
+      ? React.cloneElement(node, { key }, walk(content, path))
+      : React.cloneElement(node, { key });
   }
   return (
     <>

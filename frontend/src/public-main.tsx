@@ -14,7 +14,6 @@ import { Button } from './components/ui/button';
 import { boot } from './lib/api';
 import './index.css';
 import './panel-design.css';
-import { PublicArt, Doodle } from './public-art';
 class Boundary extends React.Component<any, any> {
   state = { error: false };
   static getDerivedStateFromError() {
@@ -34,7 +33,7 @@ class Boundary extends React.Component<any, any> {
 function LegalDocument() {
   const d = boot.document;
   return (
-    <article className="public-document mx-auto max-w-4xl space-y-5 rounded-xl border bg-white p-6">
+    <article className="public-document v5-legal mx-auto max-w-4xl space-y-5">
       <h1 className="text-3xl font-bold">{d?.title || 'Documentos em preparação'}</h1>
       <nav className="flex flex-wrap gap-3 text-sm text-sky-700">
         {[
@@ -192,9 +191,14 @@ function PublicAppInner() {
               <strong>{boot.brand}</strong>
             )}
           </a>
-          <a className="text-sm text-slate-600" href="./">
-            Voltar ao início
-          </a>
+          <nav className="v5-interior-nav" aria-label="Navegação principal">
+            <a href="./">Início</a>
+            <a href="formatura" aria-current={boot.page === 'formatura' ? 'page' : undefined}>
+              Formaturas
+            </a>
+            <a href="fejef">FEJEF</a>
+            <a href="familia">Portal da família</a>
+          </nav>
         </div>
       </header>
       <main
@@ -214,12 +218,14 @@ function PublicAppInner() {
           <LegalDocument />
         ) : (
           <EditablePublic>
-            <section className="public-page-hero native-reveal">
-              <div className="space-y-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-sky-700">
-                  {c?.eyebrow || 'ORGANIZAÇÃO DE FORMATURAS'}
-                </p>
-                <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
+            <section className="public-page-hero native-reveal v5-scene-hero v5-scene-compact">
+              <div className="v5-scene-media" aria-hidden="true">
+                <img src={c?.image || 'assets/home/turma.jpg'} alt="" />
+              </div>
+              <div className="v5-scene-shade" aria-hidden="true" />
+              <div className="v5-scene-body">
+                <span className="v5-scene-label">{c?.eyebrow || 'ORGANIZAÇÃO DE FORMATURAS'}</span>
+                <h1>
                   {boot.title ||
                     {
                       familia: 'Acompanhamento da família',
@@ -227,48 +233,58 @@ function PublicAppInner() {
                       convites: 'Convites extras',
                     }[boot.page]}
                 </h1>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-                  {boot.intro}
-                </p>
+                <p className="whitespace-pre-wrap">{boot.intro}</p>
                 {c && (
-                  <Button asChild>
-                    <a href="#formulario">{c.button}</a>
-                  </Button>
+                  <div className="hero-actions v5-scene-actions">
+                    <a className="site-button v5-action-lime" href="#formulario">
+                      {c.button}
+                    </a>
+                  </div>
                 )}
               </div>
-              <div className="public-page-art">
-                {c?.image ? (
-                  <img src={c.image} alt={c.image_alt} className="max-h-96 w-full object-contain" />
+            </section>
+            <div className="v5-form-layout">
+              <section
+                id="formulario"
+                className="public-form v5-wizard scroll-mt-6 space-y-5"
+              >
+                <h2 className="text-2xl font-semibold">{c?.form_title}</h2>
+                <p className="text-sm text-muted-foreground">{c?.form_intro}</p>
+                {['inscricao', 'autorizacao', 'contratacao', 'convidados-publico'].includes(
+                  boot.page,
+                ) ? (
+                  <PublicForms />
+                ) : boot.page === 'convites' ? (
+                  <PublicTickets />
+                ) : boot.page === 'ingressos' ? (
+                  <PublicAdmissions />
                 ) : (
-                  <PublicArt kind={boot.page} />
+                  <Family />
                 )}
-                <Doodle />
-              </div>
-            </section>
-            <section
-              id="formulario"
-              className="public-form scroll-mt-6 space-y-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-8"
-            >
-              <h2 className="text-2xl font-semibold">{c?.form_title}</h2>
-              <p className="text-sm text-muted-foreground">{c?.form_intro}</p>
-              {['inscricao', 'autorizacao', 'contratacao', 'convidados-publico'].includes(
-                boot.page,
-              ) ? (
-                <PublicForms />
-              ) : boot.page === 'convites' ? (
-                <PublicTickets />
-              ) : boot.page === 'ingressos' ? (
-                <PublicAdmissions />
-              ) : (
-                <Family />
+              </section>
+              {c?.steps?.length > 0 && (
+                <aside className="v5-form-help" aria-label="Como funciona">
+                  <div className="v5-journey-guide">
+                    <h2>{c.steps_title}</h2>
+                    {c.steps.map((step: any, i: number) => (
+                      <div key={i}>
+                        <span>{i + 1}</span>
+                        <div>
+                          <b>{step.title}</b>
+                          <p>{step.body}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </aside>
               )}
-            </section>
-            <AdditionalInformation content={c} expanded={false} />
+            </div>
+            <AdditionalInformation content={c ? { ...c, steps: [] } : c} expanded={false} />
             {c?.faq?.length > 0 && (
-              <section className="public-faq space-y-3">
+              <section className="public-faq v5-faq space-y-3">
                 <h2 className="text-xl font-semibold">{c.faq_title}</h2>
                 {c.faq.map((f, i) => (
-                  <details className="rounded-xl border bg-white p-5" key={i}>
+                  <details key={i}>
                     <summary className="cursor-pointer font-medium">{f.question}</summary>
                     <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
                       {f.answer}
@@ -304,8 +320,12 @@ createRoot(document.getElementById('react-root')!).render(
 );
 
 function PublicApp() {
+  // Fallback nulo: com elemento no fallback, a troca fallback→conteúdo
+  // quebrava a reconciliação (removeChild) e mostrava "Não foi possível
+  // carregar esta página" nas páginas lazy que recarregam dados ao
+  // montar (formatura, FEJEF). Bug pré-existente na main.
   return (
-    <Suspense fallback={<main className="mx-auto max-w-6xl p-8" role="status">Carregando…</main>}>
+    <Suspense fallback={null}>
       <PublicAppInner />
     </Suspense>
   );

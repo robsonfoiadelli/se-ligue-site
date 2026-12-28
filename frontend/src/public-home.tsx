@@ -75,6 +75,9 @@ export function Home() {
             aria-label="Navegação principal"
           >
             {[
+              { label: 'Início', href: './' },
+              { label: 'Formaturas', href: 'formatura' },
+              { label: 'FEJEF', href: 'fejef' },
               { label: 'Projetos', href: '#iniciativas' },
               { label: 'Nossa história', href: '#sobre' },
               { label: 'Momentos', href: '#momentos' },
@@ -96,9 +99,9 @@ export function Home() {
         <InstitutionalHome h={h} />
         <EditablePublic>
           {h.sections.gallery && h.section_order.includes('gallery') && (
-            <section className="home-gallery site-section sl-home-gallery" id="momentos">
+            <section className="home-gallery site-section sl-home-gallery v5-gallery-section" id="momentos">
               <div className="site-container">
-                <div className="sl-home-section-heading">
+                <div className="sl-home-section-heading v5-section-head">
                   <div>
                     <span className="site-eyebrow">{h.gallery_eyebrow}</span>
                     <h2>{h.gallery_title}</h2>
@@ -110,8 +113,8 @@ export function Home() {
             </section>
           )}
           {h.sections.contact && (
-            <section className="home-contact sl-home-contact" id="contato">
-              <div className="site-container contact-grid">
+            <section className="home-contact sl-home-contact v5-contact-wrap" id="contato">
+              <div className="site-container"><div className="contact-grid v5-contact">
                 <div>
                   <span className="site-eyebrow">{h.brand}</span>
                   <h2>{h.contact_title}</h2>
@@ -137,6 +140,7 @@ export function Home() {
                   )}
                 </div>
               </div>
+              </div>
             </section>
           )}
         </EditablePublic>
@@ -149,7 +153,22 @@ export function Home() {
               <p>{h.tagline}</p>
               <small>{h.location}</small>
             </div>
-            <div className="footer-links">
+            <div className="footer-links v5-footer-col">
+              <h3>Formaturas</h3>
+              <a href="inscricao">Inscrição do aluno</a>
+              <a href="autorizacao">Autorização do responsável</a>
+              <a href="contratacao">Fotos</a>
+              <a href="familia">Portal da família</a>
+            </div>
+            <div className="footer-links v5-footer-col">
+              <h3>Projetos</h3>
+              <a href="formatura">Formaturas</a>
+              <a href="fejef">FEJEF</a>
+              <a href="#sobre">Nossa história</a>
+              <a href="#momentos">Momentos</a>
+            </div>
+            <div className="footer-links v5-footer-col">
+              <h3>Canais</h3>
               {h.instagram && (
                 <a href={h.instagram} target="_blank" rel="noopener">
                   Instagram <ArrowUpRight className="inline h-4 w-4" />

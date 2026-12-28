@@ -27,25 +27,23 @@ export function FejefPublic() {
     <FejefPrivacy policy={p} />
   ) : landing ? (
     <EditablePublic>
-      <section className="public-page-hero sl-journey-hero">
-        <div className="space-y-5">
-          <p className="site-eyebrow">FEJEF · EDUCAÇÃO, ENCONTROS E OPORTUNIDADES</p>
+      <section className="public-page-hero sl-journey-hero v5-scene-hero v5-scene-project">
+        <div className="v5-scene-media" aria-hidden="true">
+          <img src="assets/fejef/encontros.jpg" alt="" fetchPriority="high" />
+        </div>
+        <div className="v5-scene-shade" aria-hidden="true" />
+        <div className="v5-scene-body">
+          <span className="v5-scene-label">FEJEF · EDUCAÇÃO, ENCONTROS E OPORTUNIDADES</span>
           <h1>{c.title}</h1>
           <p>{c.intro}</p>
-          <div className="hero-actions">
-            <Button asChild>
-              <a href="fejef-visitante.php">
-                Quero visitar <ArrowUpRight />
-              </a>
-            </Button>
-            <Button variant="outline" asChild>
-              <a href="fejef-voluntario.php">Quero ser voluntário</a>
-            </Button>
+          <div className="hero-actions v5-scene-actions">
+            <a className="site-button v5-action-lime" href="fejef-visitante.php">
+              Quero visitar <ArrowUpRight aria-hidden="true" />
+            </a>
+            <a className="site-button v5-action-glass" href="fejef-voluntario.php">
+              Quero ser voluntário
+            </a>
           </div>
-        </div>
-        <div className="public-page-art">
-          <PublicArt />
-          <Doodle />
         </div>
       </section>
       <section className="sl-fejef-info" data-public-block="fejef-info">
